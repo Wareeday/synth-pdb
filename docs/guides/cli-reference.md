@@ -173,6 +173,7 @@ synth-pdb --sequence "MEELQK" --visualize
 | `--optimize` | Run Monte Carlo side-chain optimization to minimize steric clashes (Advanced). | - |
 | `--minimize` | Run physics-based energy minimization using OpenMM (Phase 2). Requires 'openmm' installed. | - |
 | `--cyclic` | Generate a head-to-tail cyclic peptide. Implies --minimize and disables --cap-termini. | - |
+| `--disulfides` | Name the cysteine pairs to bond during minimization, as comma-separated residue pairs, for example 6-20,14-31,33-42. Named pairs are bonded whatever their starting distance. Implies --minimize. Without this option, pairs are detected automatically by sulfur proximity. | - |
 | `--forcefield` | Forcefield to use for minimization (default: amber14-all.xml). | `amber14-all.xml` |
 | `--platform` | Explicit OpenMM platform for hardware acceleration (default: auto-detect). Choices: `CUDA`, `Metal`, `OpenCL`, `CPU`, `Reference`. | - |
 | `--precision` | Numerical precision for GPU platforms (default: mixed for CUDA/OpenCL). Choices: `single`, `mixed`, `double`. | - |
