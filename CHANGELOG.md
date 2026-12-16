@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`--disulfides` names the cysteine pairs to bond.** During `--minimize`,
+  pairs such as `--disulfides 6-20,14-31,33-42` get the bonding restraint
+  whatever their starting distance, so the result no longer depends on the
+  starting coil. The API takes the same pairs as
+  `generate_pdb_content(..., disulfides=[(6, 20), (14, 31), (33, 42)])`.
+  Without the option, pairs are still detected automatically by sulfur
+  proximity. Invalid pairs (not cysteines, out of range, a residue named
+  twice) fail with a clear error before generation starts.
+
 ### Upgrade notes
 - Batched peptide structures now contain one additional atom (`OXT`) per
   chain, in both backbone-only and full-atom modes. This also changes the
