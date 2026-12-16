@@ -351,7 +351,10 @@ class EnergyMinimizer:
             max_iterations: Limit steps (0 = until convergence).
             tolerance: Target energy convergence threshold (kJ/mol).
             cyclic: Whether to apply head-to-tail peptide bond constraints.
-            disulfides: Optional list of (res1, res2) indices for SSBOND constraints.
+            disulfides: Named cysteine pairs to bond, as residue numbers, for
+                example [(6, 20), (14, 31)]. Named pairs are bonded whatever
+                their starting distance. None, the default, detects pairs
+                automatically by sulfur proximity.
             coordination: Optional list of (ion_name, [res_indices]) for metal constraints.
 
         ### Educational Note - Computational Efficiency:
@@ -407,7 +410,10 @@ class EnergyMinimizer:
             output_path: Output PDB path.
             steps: Number of MD steps (2 fs per step). 1000 steps = 2 ps.
             cyclic: Whether to apply head-to-tail peptide bond constraints.
-            disulfides: Optional list of (res1, res2) indices for SSBOND constraints.
+            disulfides: Named cysteine pairs to bond, as residue numbers, for
+                example [(6, 20), (14, 31)]. Named pairs are bonded whatever
+                their starting distance. None, the default, detects pairs
+                automatically by sulfur proximity.
             coordination: Optional list of (ion_name, [res_indices]) for metal constraints.
 
         ### Educational Note - Thermal Equilibration:
@@ -479,7 +485,10 @@ class EnergyMinimizer:
             max_iterations: Limit steps (0 = until convergence).
             tolerance: Target energy convergence threshold (kJ/mol).
             cyclic: Whether to apply head-to-tail peptide bond constraints.
-            disulfides: Optional list of (res1, res2) indices for SSBOND constraints.
+            disulfides: Named cysteine pairs to bond, as residue numbers, for
+                example [(6, 20), (14, 31)]. Named pairs are bonded whatever
+                their starting distance. None, the default, detects pairs
+                automatically by sulfur proximity.
             coordination: Optional list of (ion_name, [res_indices]) for metal constraints.
 
         Returns:
@@ -648,8 +657,8 @@ class EnergyMinimizer:
         Args:
             input_path: Path to the input PDB file.
             cyclic: Whether to apply cyclic-peptide preprocessing.
-            disulfides_param: Initial disulfide list from caller (used to seed
-                ``added_bonds``; note the SSBOND detection later resets this).
+            disulfides_param: Named disulfide pairs from the caller, or None
+                for automatic detection. Applied in ``_setup_openmm_modeller``.
 
         Returns:
             Tuple ``(topology, positions, hetatm_lines, original_metadata)``
@@ -850,6 +859,7 @@ class EnergyMinimizer:
         coordination_param: list | None,
         atom_list: list[Any],
         structure: Any | None = None,
+        disulfides_param: list | None = None,
     ) -> tuple[Any, list, list, list, list[Any]]:
         """Build the OpenMM Modeller, apply H handling, detect disulfides and salt bridges.
 
@@ -857,7 +867,8 @@ class EnergyMinimizer:
         1. Optionally announce cyclic restraint intent.
         2. Heuristic backbone stitching (missing C-N peptide bonds).
         3. Strip existing hydrogens if ``add_hydrogens`` is True.
-        4. Detect candidate disulfide bonds by S-S proximity.
+        4. Bond the named disulfide pairs, or detect candidate bonds by
+           S-S proximity when none are named.
         5. Detect salt bridges via biotite structure analysis.
         6. Add hydrogens via ``Modeller.addHydrogens``.
         7. Weld cyclic topology (post-H) and clean up terminal atoms.
@@ -871,6 +882,8 @@ class EnergyMinimizer:
             coordination_param: Caller-supplied coordination restraint list
                 (may be mutated with metal-site restraints).
             atom_list: Current atom list (passed through / re-derived here).
+            disulfides_param: Named cysteine pairs to bond, as residue
+                numbers. None keeps automatic detection by sulfur proximity.
 
         Returns:
             ``(modeller, added_bonds, salt_bridge_restraints,
@@ -950,6 +963,48 @@ class EnergyMinimizer:
         # We use a large "Capture Radius" (SSBOND_CAPTURE_RADIUS) to detect
         # potential pairs in un-optimized structures, then allow the "Mega-Pull"
         # to bring them into the ideal covalent distance.
+        # Named pairs are bonded as given, whatever their starting distance.
+        # With none named, pairs are detected by SG proximity instead, which
+        # stays the default for callers that do not name any.
+        if disulfides_param is not None:
+            residues_by_id = {str(r.id).strip(): r for r in modeller.topology.residues()}
+            named_used: set[str] = set()
+            for pair in disulfides_param:
+                first, second = str(pair[0]), str(pair[1])
+                if first == second:
+                    raise ValueError(
+                        f"Invalid disulfide pair {first}-{second}: a residue "
+                        "cannot bond to itself."
+                    )
+                sg_atoms = []
+                for residue_id in (first, second):
+                    residue = residues_by_id.get(residue_id)
+                    if residue is None:
+                        raise ValueError(
+                            f"Invalid disulfide pair {first}-{second}: residue "
+                            f"{residue_id} is not in the structure."
+                        )
+                    if residue.name not in ("CYS", "CYX"):
+                        raise ValueError(
+                            f"Invalid disulfide pair {first}-{second}: residue "
+                            f"{residue_id} is {residue.name}, not cysteine."
+                        )
+                    if residue_id in named_used:
+                        raise ValueError(
+                            f"Invalid disulfide pair {first}-{second}: residue "
+                            f"{residue_id} is named in more than one disulfide pair."
+                        )
+                    named_used.add(residue_id)
+                    sg = next((a for a in residue.atoms() if a.name == "SG"), None)
+                    if sg is None:
+                        raise ValueError(
+                            f"Invalid disulfide pair {first}-{second}: residue "
+                            f"{residue_id} has no SG atom to bond."
+                        )
+                    sg_atoms.append(sg)
+                modeller.topology.addBond(sg_atoms[0], sg_atoms[1])
+                added_bonds.append((first, second))
+
         # Disulfide bond detection by SG proximity
         try:
             cys_residues = [r for r in modeller.topology.residues() if r.name in ("CYS", "CYX")]
@@ -975,6 +1030,9 @@ class EnergyMinimizer:
                     if d_a < SSBOND_CAPTURE_RADIUS:
                         potential_bonds.append((d_a, r1, r2, s1, s2))
             potential_bonds.sort(key=lambda x: float(x[0]))
+            if disulfides_param is not None:
+                # The named pairs above are the bonds; do not add detected ones.
+                potential_bonds = []
 
             bonded_indices: set = set()
             for _d, r1, r2, s1, s2 in potential_bonds:
@@ -1892,6 +1950,7 @@ class EnergyMinimizer:
                 cyclic,
                 coordination_param,
                 atom_list,
+                disulfides_param=disulfides,
             )
 
             # -- Stage 3: System + forces + Simulation context ---------------
@@ -2113,6 +2172,10 @@ class EnergyMinimizer:
 
             return float(final_energy)
 
+        except ValueError:
+            # A named disulfide pair that cannot be bonded is the caller's
+            # error, not a simulation failure to paper over.
+            raise
         except Exception as e:
             logger.error(f"Simulation failed: {e}", exc_info=True)
             return None

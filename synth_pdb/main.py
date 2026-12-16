@@ -99,6 +99,10 @@ def _build_command_string(args: argparse.Namespace, argv: list[str] | None = Non
 
     if args.cyclic:
         cmd_parts.append("--cyclic")
+    disulfides = getattr(args, "disulfides", None)
+    if disulfides:
+        pairs = ",".join(f"{first}-{second}" for first, second in disulfides)
+        cmd_parts.append(f"--disulfides {pairs}")
 
     # Phase 7/8/9 flags
     if args.gen_nef:
@@ -147,6 +151,32 @@ def _build_command_string(args: argparse.Namespace, argv: list[str] | None = Non
         cmd_parts.append(f"--output {args.output}")
 
     return " ".join(cmd_parts)
+
+
+def _parse_disulfides(value: str) -> list[tuple[int, int]]:
+    """Parse ``--disulfides 6-20,14-31`` into residue-number pairs."""
+    pairs: list[tuple[int, int]] = []
+    for chunk in value.split(","):
+        chunk = chunk.strip()
+        parts = chunk.split("-")
+        if len(parts) != 2:
+            raise argparse.ArgumentTypeError(
+                f"invalid disulfide pair {chunk!r}: expected residue numbers "
+                "joined by a hyphen, for example 6-20,14-31,33-42"
+            )
+        try:
+            first, second = int(parts[0]), int(parts[1])
+        except ValueError:
+            raise argparse.ArgumentTypeError(
+                f"invalid disulfide pair {chunk!r}: residue numbers must be "
+                "integers, for example 6-20,14-31,33-42"
+            ) from None
+        pairs.append((first, second))
+    if not pairs:
+        raise argparse.ArgumentTypeError(
+            "expected at least one disulfide pair, for example 6-20,14-31,33-42"
+        )
+    return pairs
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -317,6 +347,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--cyclic",
         action="store_true",
         help="Generate a head-to-tail cyclic peptide. Implies --minimize and disables --cap-termini.",
+    )
+    parser.add_argument(
+        "--disulfides",
+        type=_parse_disulfides,
+        default=None,
+        metavar="PAIRS",
+        help="Name the cysteine pairs to bond during minimization, as comma-separated residue pairs, for example 6-20,14-31,33-42. Named pairs are bonded whatever their starting distance. Implies --minimize. Without this option, pairs are detected automatically by sulfur proximity.",
     )
     parser.add_argument(
         "--forcefield",
@@ -889,6 +926,17 @@ def main() -> None:
         args.minimize = True
         args.cap_termini = False
 
+    if getattr(args, "disulfides", None):
+        if args.mode != "generate":
+            logger.error(
+                "--disulfides names pairs for a single generated structure, "
+                f"so it cannot be combined with --mode {args.mode}."
+            )
+            sys.exit(1)
+        # Named pairs are bonded by the minimization restraints, so there is
+        # nothing for the flag to do without --minimize.
+        args.minimize = True
+
     # Validate length only if no sequence is provided
     if args.sequence is None and args.length is not None:
         if args.length <= 0:
@@ -1265,6 +1313,7 @@ def main() -> None:
                 cis_proline_frequency=args.cis_proline_frequency,
                 phosphorylation_rate=args.phosphorylation_rate,
                 cyclic=args.cyclic,
+                disulfides=getattr(args, "disulfides", None),
                 platform=args.platform,
                 precision=args.precision,
                 output_format=internal_format,

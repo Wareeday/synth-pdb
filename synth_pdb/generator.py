@@ -346,6 +346,56 @@ def _get_random_sequence(
         return [str(_rng.choice(STANDARD_AMINO_ACIDS)) for _ in range(length)]
 
 
+def _validate_disulfide_pairs(
+    sequence: list[str], disulfides: list[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    """Check named disulfide pairs against a resolved sequence.
+
+    Residue numbers are 1-based positions in the sequence, matching the
+    residue IDs in the generated PDB. Every problem raises ValueError with
+    the offending pair named, so a typo fails before any structure is built.
+    """
+    pairs: list[tuple[int, int]] = []
+    used: set[int] = set()
+    for pair in disulfides:
+        try:
+            first, second = pair
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"Invalid disulfide pair {pair!r}: expected two residue numbers, "
+                "for example (6, 20)."
+            ) from None
+        if first == second:
+            raise ValueError(
+                f"Invalid disulfide pair {first}-{second}: a residue cannot bond to itself."
+            )
+        for residue in (first, second):
+            if isinstance(residue, bool) or not isinstance(residue, int):
+                raise ValueError(
+                    f"Invalid disulfide pair {pair!r}: residue numbers must be "
+                    f"integers, got {residue!r}."
+                )
+            if not 1 <= residue <= len(sequence):
+                raise ValueError(
+                    f"Invalid disulfide pair {first}-{second}: residue {residue} "
+                    f"is out of range for a sequence of length {len(sequence)}."
+                )
+            name = sequence[residue - 1]
+            if name not in ("CYS", "DCY", "D-CYS"):
+                raise ValueError(
+                    f"Invalid disulfide pair {first}-{second}: residue {residue} "
+                    f"is {name}, not cysteine."
+                )
+            if residue in used:
+                raise ValueError(
+                    f"Invalid disulfide pair {first}-{second}: residue {residue} "
+                    "is named in more than one disulfide pair."
+                )
+            used.add(residue)
+        pairs.append((min(first, second), max(first, second)))
+    return pairs
+
+
 def _detect_disulfide_bonds(peptide: struc.AtomArray) -> list:
     """Detect potential disulfide bonds between cysteine residues.
 
@@ -1760,6 +1810,7 @@ def _do_energy_minimization(
     platform: str | None = None,
     precision: str | None = None,
     seed: int | None = None,
+    disulfides: list[tuple[int, int]] | None = None,
 ) -> tuple[str | None, struc.AtomArray]:
     """Perform OpenMM energy minimization and optional MD equilibration.
 
@@ -1783,6 +1834,8 @@ def _do_energy_minimization(
         platform: OpenMM platform.
         precision: OpenMM precision.
         seed: If given, physics is run reproducibly (see EnergyMinimizer).
+        disulfides: Named cysteine pairs to bond, as residue numbers. None
+            keeps automatic detection by sulfur proximity during minimization.
 
     Returns:
         Tuple of (PDB atomic content string or None, Final AtomArray).
@@ -1796,8 +1849,9 @@ def _do_energy_minimization(
     # energy minimization, "relaxing" the structure into a physically plausible
     # state. This is required for NMR simulation and CD prediction.
 
-    # 1. Identify lost disulfides if not provided
-    current_disulfides = _detect_disulfide_bonds(peptide)
+    # Named pairs go to the physics engine as they are. With none named,
+    # pass None so minimization keeps detecting pairs by sulfur proximity.
+    current_disulfides = disulfides
 
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2341,6 +2395,7 @@ def generate_pdb_content(
     platform: str | None = None,  # OpenMM platform override
     precision: str | None = None,  # OpenMM precision override
     output_format: str = "pdb",  # Output format: pdb, cif, bcif
+    disulfides: list[tuple[int, int]] | None = None,
 ) -> str | bytes:
     r"""Generates a realistic protein structure in PDB, mmCIF, or BinaryCIF format.
 
@@ -2379,6 +2434,11 @@ def generate_pdb_content(
         cis_proline_frequency: Frequency of cis-proline
         phosphorylation_rate: Frequency of phosphorylation
         cyclic: Whether to generate a cyclic peptide (Head-to-Tail)
+        disulfides: Cysteine pairs to bond during minimization, as 1-based
+            residue numbers, for example [(6, 20), (14, 31)]. Named pairs
+            get the bonding restraint whatever their starting distance.
+            None, the default, detects pairs automatically by sulfur
+            proximity. Requires minimize_energy=True.
 
     Returns:
         str: Complete PDB file content
@@ -2426,16 +2486,11 @@ def generate_pdb_content(
        "wrong" sequence to a "right" fold, a key test for discriminative models.
 
     """
-    if minimize_energy or equilibrate:
-        from . import physics
-
-        if not physics.HAS_OPENMM:
-            # Fail loudly: silently returning an un-minimized structure would leave
-            # a file whose provenance claims a minimization that never happened.
-            raise ImportError(
-                "Energy minimization/equilibration requires OpenMM, which is not "
-                'installed. Install it with: python -m pip install "synth-pdb[physics]"'
-            )
+    if disulfides is not None and not minimize_energy:
+        raise ValueError(
+            "Named disulfide pairs are bonded during minimization, so "
+            "disulfides requires minimize_energy=True."
+        )
 
     if seed is not None and str(seed) != "<no value>":
         logger.info(f"Setting random seed to {seed} for reproducibility.")
@@ -2498,6 +2553,26 @@ def generate_pdb_content(
             "and no valid sequence string is given."
         )
 
+    named_disulfides: list[tuple[int, int]] | None = None
+    if disulfides is not None:
+        if len(chain_sequences) > 1:
+            raise ValueError(
+                "Named disulfide pairs use residue numbers from one sequence, "
+                "so they cannot be combined with a multi-chain sequence."
+            )
+        named_disulfides = _validate_disulfide_pairs(chain_sequences[0], disulfides)
+
+    if minimize_energy or equilibrate:
+        from . import physics
+
+        if not physics.HAS_OPENMM:
+            # Fail loudly: silently returning an un-minimized structure would leave
+            # a file whose provenance claims a minimization that never happened.
+            raise ImportError(
+                "Energy minimization/equilibration requires OpenMM, which is not "
+                'installed. Install it with: python -m pip install "synth-pdb[physics]"'
+            )
+
     # Build backbone + sidechains for all chains via NeRF geometry
     peptide = _build_peptide_chains(
         chain_sequences,
@@ -2547,6 +2622,7 @@ def generate_pdb_content(
             platform=platform,
             precision=precision,
             seed=actual_seed,
+            disulfides=named_disulfides,
         )
 
     # Assemble final structure with B-factors, occupancy, and metadata
