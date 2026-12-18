@@ -226,6 +226,21 @@ class TestDocumentationIntegrity(unittest.TestCase):
             "Pre-calculated for all pairs as a matrix",
             "EDUCATIONAL NOTE - NOE Effective Distance:",
             "EDUCATIONAL NOTE - The Structural Interactome:",
+            # Disulfide valence. The chemistry is the reason the check exists,
+            # so losing the explanation would leave the thresholds looking
+            # arbitrary to the next reader.
+            "EDUCATIONAL NOTE - One Partner Per Cysteine, One Bond Per Pair:",
+            "that sulfur is divalent",
+            "already spent on CB",
+            "At most one disulfide per cysteine.",
+            "At most one disulfide per pair of cysteines.",
+            "Diatomic sulfur",
+            # The caveat matters as much as the rule: sulfur is not divalent in
+            # general, and a reader who takes it as universal will be wrong.
+            "sulfenic, sulfinic and sulfonic acids",
+            "EDUCATIONAL NOTE - Reading SSBOND by column, not by split():",
+            "fixed-column format",
+            "EDUCATIONAL NOTE - An Annotation Is Not Evidence:",
         ]
         self._check_file_contains(self.validator_path, required_notes)
 
@@ -319,6 +334,11 @@ class TestDocumentationIntegrity(unittest.TestCase):
             "EDUCATIONAL NOTE - PDB ATOM Record Format:",
             "EDUCATIONAL NOTE - Disulfide Bond Detection:",
             "EDUCATIONAL NOTE - PDB SSBOND Format:",
+            # Why proximity alone cannot decide which pairs are bonded, and why
+            # the pairing is solved as an assignment problem rather than a scan.
+            "EDUCATIONAL NOTE - Why proximity alone is not enough:",
+            "one of its two bonds already goes to CB",
+            "assignment problem",
             "EDUCATIONAL NOTE - Why This Matters:",
             "EDUCATIONAL NOTE - Return Format:",
             "EDUCATIONAL NOTE - Design Decisions:",

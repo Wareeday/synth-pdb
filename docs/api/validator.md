@@ -21,6 +21,7 @@ The `validator` module implements standard checks to ensure generated structures
         - validate_ramachandran
         - validate_steric_clashes
         - validate_peptide_plane
+        - validate_disulfides
         - validate_sequence_improbabilities
         - validate_side_chain_rotamers
         - validate_chirality

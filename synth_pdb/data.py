@@ -472,6 +472,25 @@ BOND_LENGTH_C_N: float = 1.329  # C-N (peptide bond)
 
 BOND_LENGTH_C_O: float = 1.231  # C=O (carbonyl)
 
+# Disulfide geometry, shared by the generator that writes SSBOND records and the
+# validator that checks them. Keeping one set of thresholds matters: if the two
+# disagreed, the generator could emit a record the validator then rejects.
+#
+# The S-S distance is among the most consistent in protein structures, which is
+# what makes it a usable test oracle. Three thresholds, not two, because an
+# SSBOND record serves two purposes here:
+#
+#   < 1.5 A           sulfurs fused; no real structure puts them this close
+#   1.5 - 2.2 A       a formed disulfide (2.03 A is the textbook value)
+#   2.2 - 4.5 A       annotated but not yet closed, which generation does on
+#                     purpose so that minimization has a restraint to pull on
+#   > 4.5 A           too far for any annotation to be defensible
+SSBOND_MIN_SEPARATION: float = 1.5  # Below this the sulfurs overlap
+
+SSBOND_BONDED_MAX: float = 2.2  # Upper bound for a bond that has formed
+
+SSBOND_ANNOTATION_MAX: float = 4.5  # Capture radius for annotating a pair
+
 
 ANGLE_CA_C_N: float = 116.2  # Calpha-C-N
 

@@ -100,7 +100,9 @@ def calculate_relative_sasa(atom_array: struc.AtomArray) -> np.ndarray:
 
     # Get residue names to look up max
     # We iterate residue starts
-    res_names = [atom_array.res_name[i] for i in struc.get_residue_starts(atom_array)]
+    # str() because biotite yields numpy.str_, which newer numpy stubs type as
+    # an ndarray element rather than a str, so dict.get() would not type-check.
+    res_names = [str(atom_array.res_name[i]) for i in struc.get_residue_starts(atom_array)]
     from .data import ONE_TO_THREE_LETTER_CODE
 
     three_to_one = {v: k for k, v in ONE_TO_THREE_LETTER_CODE.items()}
@@ -137,7 +139,7 @@ def generate_msa_sequences(
     rel_sasa = calculate_relative_sasa(structure)
 
     # Get initial sequence
-    res_names = [structure.res_name[i] for i in struc.get_residue_starts(structure)]
+    res_names = [str(structure.res_name[i]) for i in struc.get_residue_starts(structure)]
     from .data import ONE_TO_THREE_LETTER_CODE
 
     three_to_one = {v: k for k, v in ONE_TO_THREE_LETTER_CODE.items()}
