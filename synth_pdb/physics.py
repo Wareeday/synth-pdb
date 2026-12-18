@@ -34,6 +34,24 @@ DISULFIDE_CLOSURE_ITERATIONS = 200
 
 logger = logging.getLogger(__name__)
 
+
+class InvalidDisulfideError(ValueError):
+    """A named disulfide pair cannot be bonded as given.
+
+    Raised for caller errors such as naming a residue that is not a
+    cysteine, naming one residue in two pairs, or naming a residue that
+    is not in the structure. It subclasses ValueError so existing
+    ``except ValueError`` callers keep working, while the simulation
+    runner can re-raise this type alone and keep treating other
+    ValueErrors from OpenMM as ordinary simulation failures.
+    """
+
+
+# Residue names that can carry a disulfide sulfur in a structure.
+# DCY is D-cysteine. Preprocessing renames it to CYS for the forcefield,
+# but it is listed here so the check does not depend on that rename.
+CYSTEINE_RESIDUE_NAMES = ("CYS", "CYX", "DCY")
+
 # Global cache for ForceField objects to prevent memory leaks and speed up initialization.
 # Loading XML forcefield files repeatedly is expensive and can accumulate memory.
 _FORCEFIELD_CACHE: dict[tuple[str, ...], "app.ForceField"] = {}
@@ -972,7 +990,7 @@ class EnergyMinimizer:
             for pair in disulfides_param:
                 first, second = str(pair[0]), str(pair[1])
                 if first == second:
-                    raise ValueError(
+                    raise InvalidDisulfideError(
                         f"Invalid disulfide pair {first}-{second}: a residue "
                         "cannot bond to itself."
                     )
@@ -984,7 +1002,7 @@ class EnergyMinimizer:
                             f"Invalid disulfide pair {first}-{second}: residue "
                             f"{residue_id} is not in the structure."
                         )
-                    if residue.name not in ("CYS", "CYX"):
+                    if residue.name not in CYSTEINE_RESIDUE_NAMES:
                         raise ValueError(
                             f"Invalid disulfide pair {first}-{second}: residue "
                             f"{residue_id} is {residue.name}, not cysteine."
@@ -1007,7 +1025,9 @@ class EnergyMinimizer:
 
         # Disulfide bond detection by SG proximity
         try:
-            cys_residues = [r for r in modeller.topology.residues() if r.name in ("CYS", "CYX")]
+            cys_residues = [
+                r for r in modeller.topology.residues() if r.name in CYSTEINE_RESIDUE_NAMES
+            ]
             res_to_sg = {
                 r.index: [a for a in r.atoms() if a.name == "SG"][0]
                 for r in cys_residues
@@ -2172,9 +2192,11 @@ class EnergyMinimizer:
 
             return float(final_energy)
 
-        except ValueError:
+        except InvalidDisulfideError:
             # A named disulfide pair that cannot be bonded is the caller's
-            # error, not a simulation failure to paper over.
+            # error, not a simulation failure to paper over. Other
+            # ValueErrors, such as OpenMM reporting a residue with no
+            # template, stay ordinary simulation failures below.
             raise
         except Exception as e:
             logger.error(f"Simulation failed: {e}", exc_info=True)
