@@ -14,8 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting coil. The API takes the same pairs as
   `generate_pdb_content(..., disulfides=[(6, 20), (14, 31), (33, 42)])`.
   Without the option, pairs are still detected automatically by sulfur
-  proximity. Invalid pairs (not cysteines, out of range, a residue named
-  twice) fail with a clear error before generation starts.
+  proximity. The SSBOND records list exactly the named pairs, and the
+  numbering follows capped termini. Invalid pairs (not cysteines, out of
+  range, a residue named twice) fail with a clear error before
+  generation starts.
 
 ### Upgrade notes
 - Batched peptide structures now contain one additional atom (`OXT`) per
