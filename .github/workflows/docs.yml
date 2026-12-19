@@ -20,6 +20,15 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Executing notebooks turns a sub-minute build into a 10-15 minute one, so
+    # the job needs a ceiling that a hung kernel cannot sail past.
+    timeout-minutes: 45
+    env:
+      # Notebooks are executed for the real deploy, not on pull requests. A pull
+      # request already has test_notebooks_colab.yml executing the same list, so
+      # paying for it twice buys no extra signal; the pull request build still
+      # runs mkdocs --strict and catches nav, link and config breakage.
+      RENDER_NOTEBOOKS: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,13 +37,20 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          # Must match test_notebooks_colab.yml. That workflow is what proves a
+          # notebook still runs before it is rendered here; on a different
+          # interpreter the proof would not cover the environment that executes
+          # it, and a 3.12-only notebook would fail at deploy time instead.
+          # tests/test_rendered_notebooks.py pins the two together.
+          python-version: '3.12'
 
       - name: Cache dependencies
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements-docs.txt') }}
+          # pyproject.toml is in the key because the notebook execution step
+          # installs the package itself, not just the docs requirements.
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements-docs.txt', 'pyproject.toml') }}
           restore-keys: |
             ${{ runner.os }}-pip-
 
@@ -42,6 +58,50 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install -r requirements-docs.txt
+
+      - name: Install notebook execution dependencies
+        if: env.RENDER_NOTEBOOKS == 'true'
+        run: |
+          # Mirrors test_notebooks_colab.yml: the tutorials import synth_pdb and
+          # run OpenMM minimization, none of which requirements-docs.txt carries.
+          pip install -e ".[dev,physics,plm,gnn,ai]"
+          pip install jupyter nbconvert \
+            umap-learn matplotlib seaborn plotly ipywidgets \
+            py3Dmol "jax[cpu]"
+
+      - name: Execute rendered notebooks
+        if: env.RENDER_NOTEBOOKS == 'true'
+        shell: bash
+        env:
+          # Deliberately blanked, overriding the CI=true that GitHub Actions
+          # sets for every step. Six of the rendered tutorials branch on it:
+          #   fig.show(renderer="json" if os.getenv("CI") else None)
+          #   IN_CI = bool(os.getenv("CI"));  if not IN_CI: ...
+          # That branch exists so a test run cannot block on Plotly trying to
+          # open a browser window, and it suppresses the figures themselves.
+          # Measured on folding_landscape.ipynb: with CI set, the notebook
+          # produces no plotly output at all; with it blank, one interactive
+          # figure. Rendering under CI would publish these tutorials with their
+          # charts missing, which is the very problem this job exists to fix.
+          # The notebooks set pio.renderers.default themselves, so blanking it
+          # does not reintroduce the browser-open hang.
+          CI: ""
+        run: |
+          set -euo pipefail
+          # --inplace writes outputs into the files in this throwaway checkout.
+          # docs/tutorials/*.ipynb are symlinks to these paths, so mkdocs reads
+          # the executed copies; nothing is committed, because gh-deploy pushes
+          # only the built site to gh-pages.
+          #
+          # Process substitution, not a pipe into `while`: a pipe would run the
+          # loop in a subshell, where `set -e` would abort only that subshell
+          # and the job would carry on to build a half-executed site.
+          while read -r nb; do
+            echo "::group::$nb"
+            jupyter nbconvert --to notebook --execute --inplace \
+              --ExecutePreprocessor.timeout=1800 "$nb"
+            echo "::endgroup::"
+          done < <(grep -vE '^[[:space:]]*(#|$)' .github/rendered-notebooks.txt)
 
       - name: Build documentation
         run: mkdocs build --strict

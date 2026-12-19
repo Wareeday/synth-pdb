@@ -79,3 +79,34 @@ jobs:
           --ExecutePreprocessor.timeout=600 \
           examples/ml_loading/jax_handover.ipynb \
           examples/ml_loading/pytorch_handover.ipynb
+
+    - name: Test Rendered Notebooks On The Docs Render Path
+      shell: bash
+      env:
+        # Blanked to match docs.yml. Every step above runs with the CI=true that
+        # GitHub Actions sets, which takes the `if IN_CI:` branch of the six
+        # interactive tutorials that test for it. The docs build blanks CI so
+        # that Plotly figures are produced rather than suppressed, and therefore
+        # executes the OTHER branch. Without this step those paths would be run
+        # for the first time by the deploy itself, so a breakage would surface
+        # as a failed docs release on master instead of a failed check here --
+        # exactly what .github/rendered-notebooks.txt claims this workflow
+        # prevents.
+        CI: ""
+      run: |
+        set -euo pipefail
+        # Only the rendered notebooks that actually branch on CI: for the rest,
+        # the steps above already cover the single path they have. The list is
+        # derived, not repeated, so adding a CI-aware notebook to
+        # .github/rendered-notebooks.txt brings it in here automatically.
+        count=0
+        while read -r nb; do
+          if grep -qF 'getenv(\"CI\")' "$nb"; then
+            echo "::group::$nb"
+            jupyter nbconvert --to notebook --execute --output-dir=/tmp/nbout-render \
+              --ExecutePreprocessor.timeout=900 "$nb"
+            echo "::endgroup::"
+            count=$((count + 1))
+          fi
+        done < <(grep -vE '^[[:space:]]*(#|$)' .github/rendered-notebooks.txt)
+        echo "Executed $count notebooks on the docs render path"

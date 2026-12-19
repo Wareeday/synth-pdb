@@ -1,0 +1,59 @@
+# Notebooks whose outputs are rendered on the documentation site.
+#
+# The docs workflow executes exactly these notebooks before running mkdocs, so
+# that readers see figures, tables and 3D viewers instead of bare source code.
+# Nothing here is ever committed with outputs: execution happens in the
+# workflow's own throwaway checkout, and `gh-deploy` pushes only the built
+# site to the gh-pages branch.
+#
+# THE RULE FOR THIS LIST: a notebook earns rendered output by being executed
+# in .github/workflows/test_notebooks_colab.yml. Rendering a notebook that no
+# job runs would publish a tutorial nobody has verified, and a failure would
+# surface at deploy time instead of on the pull request that broke it.
+# tests/test_rendered_notebooks.py enforces that coupling, so adding a line
+# here without adding the notebook to the test workflow fails the test suite.
+#
+# One subtlety behind that rule. GitHub Actions sets CI=true for every step, so
+# the test workflow's ordinary steps take the `if IN_CI:` branch of the six
+# interactive tutorials that test for it. The docs build blanks CI, to get
+# Plotly figures instead of suppressed ones, and so runs the other branch. The
+# test workflow therefore has a final step that re-runs exactly the notebooks
+# here which branch on CI, with CI blank, so both paths are covered before a
+# deploy ever takes one. Without it the rule above would be a half-truth: CI
+# would prove a notebook runs, but not on the path the docs job uses.
+#
+# Deliberately absent, with reasons:
+#   examples/ml_loading/mlx_handover.ipynb
+#       MLX is macOS-only and cannot run on the Linux runner.
+#   examples/interactive_tutorials/protein_quality_assessment.ipynb
+#       Runs minimize_energy=True on a 53-residue protein; times out on
+#       shared CI CPUs.
+#   the other 26 examples/interactive_tutorials notebooks
+#       Not executed by any CI job, so whether they still run is unknown.
+#       Add them to the test workflow first, then list them here.
+#
+# Paths are repo-relative and point at examples/. The docs/tutorials/*.ipynb
+# entries that mkdocs publishes are symlinks to these files, so executing
+# these in place is what the built site picks up.
+
+examples/interactive_tutorials/folding_landscape.ipynb
+examples/interactive_tutorials/gfp_molecular_forge.ipynb
+examples/interactive_tutorials/latent_space_explorer.ipynb
+examples/interactive_tutorials/nerf_geometry_lab.ipynb
+examples/interactive_tutorials/rdc_alignment_explorer.ipynb
+examples/interactive_tutorials/virtual_nmr_spectrometer.ipynb
+
+examples/ml_integration/contact_map_fingerprinting.ipynb
+examples/ml_integration/dataset_factory.ipynb
+examples/ml_integration/drug_discovery_pipeline.ipynb
+examples/ml_integration/fitness_landscape_explorer.ipynb
+examples/ml_integration/hard_decoy_challenge.ipynb
+examples/ml_integration/hormone_lab.ipynb
+examples/ml_integration/macrocycle_lab.ipynb
+examples/ml_integration/ml_handover_demo.ipynb
+examples/ml_integration/neural_nmr_pipeline.ipynb
+examples/ml_integration/orientogram_lab.ipynb
+examples/ml_integration/plm_embeddings.ipynb
+
+examples/ml_loading/jax_handover.ipynb
+examples/ml_loading/pytorch_handover.ipynb
