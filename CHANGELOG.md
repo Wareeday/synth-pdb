@@ -8,6 +8,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`PDBValidator.validate_disulfides()`** checks that `SSBOND` records describe
+  disulfides a molecule could have. Cysteine's SG is divalent and one bond is
+  already spent on CB, so the single free valence that remains allows one
+  partner per cysteine and one bond per pair. A residue named in two records,
+  the same pair named twice, or a residue bonded to itself is now a violation.
+  The records are also cross-checked against the coordinates: naming a residue
+  that is absent, is not a cysteine, or has no SG atom is a violation, as are
+  sulfurs closer than 1.5 Å or further apart than 4.5 Å. A pair between 2.2 Å
+  and 4.5 Å is reported as a warning rather than a violation, because
+  generation annotates pairs that minimization is expected to close.
+  `validate_disulfides()` runs as part of `validate_all()`, so
+  `--guarantee-valid` and `--best-of-N` reject structures whose header claims a
+  bond the coordinates contradict.
+- **Shared disulfide thresholds** in `synth_pdb.data`: `SSBOND_MIN_SEPARATION`,
+  `SSBOND_BONDED_MAX` and `SSBOND_ANNOTATION_MAX`. The generator previously
+  hardcoded its capture window, so the writer and the checker could have
+  drifted apart.
+- **Rendered tutorial outputs on the documentation site.** The docs workflow
+  now executes the 19 notebooks listed in `.github/rendered-notebooks.txt`
+  before running mkdocs, so published tutorials show their figures, tables and
+  3D viewers instead of bare source code. Execution happens in the workflow's
+  own checkout and nothing is committed, because `gh-deploy` pushes only the
+  built site. A notebook earns rendered output by being executed in
+  `test_notebooks_colab.yml`; `tests/test_rendered_notebooks.py` enforces that
+  coupling, along with the nav entries and `execute: false` that the
+  arrangement depends on. Because the docs build runs with `CI` blank, to get
+  Plotly figures rather than suppressed ones, `test_notebooks_colab.yml` also
+  re-runs the rendered notebooks that branch on `CI` with it blank, so both
+  paths are checked before a deploy takes one.
 - **`--disulfides` names the cysteine pairs to bond.** During `--minimize`,
   pairs such as `--disulfides 6-20,14-31,33-42` get the bonding restraint
   whatever their starting distance, so the result no longer depends on the
