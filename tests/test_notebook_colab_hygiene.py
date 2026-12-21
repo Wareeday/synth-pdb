@@ -35,6 +35,30 @@ SELF_KILL = re.compile(r"os\.kill\s*\(\s*os\.getpid\s*\(\s*\)")
 # it -- which is what made a kernel restart seem necessary in the first place.
 NUMPY_CEILING = re.compile(r"numpy\s*[<!]=?\s*2")
 
+# A Colab badge URL, split into the part that identifies the repository and
+# branch and the part that identifies the file.
+COLAB_URL = re.compile(
+    r"colab\.research\.google\.com/github/"
+    r"(?P<repo>[^/\s]+/[^/\s]+/blob/[^/\s]+)/"
+    r"(?P<path>[^\s\"'\\)]+\.ipynb)"
+)
+
+# README.md is the reference: it is the most visible copy of the badge and the
+# one a rename would be noticed in first. Deriving the expected owner and
+# branch from it, rather than hard-coding "elkins-lab" and "master", means a
+# future rename needs one edit there and the notebooks are then held to it.
+README = REPO_ROOT / "README.md"
+
+
+def expected_repo_prefix() -> str:
+    """The owner/repo/blob/branch that README.md's Colab badges use."""
+    found = {m.group("repo") for m in COLAB_URL.finditer(README.read_text(encoding="utf-8"))}
+    if len(found) != 1:
+        raise AssertionError(
+            f"README.md should settle on one Colab repo and branch, found: {sorted(found)}"
+        )
+    return found.pop()
+
 
 def iter_code(path: Path):
     """Yield (index, source) for each code cell of a notebook."""
@@ -91,6 +115,57 @@ class TestColabSetupHygiene(unittest.TestCase):
             offenders,
             "These cells cap NumPy below 2, which downgrades Colab's runtime "
             f"under packages already built against NumPy 2: {offenders}",
+        )
+
+
+class TestColabBadgeUrls(unittest.TestCase):
+    """Badge URLs must name a repository, branch and file that exist.
+
+    29 badges once pointed at ``elkins/synth-pdb/blob/main``. There is no
+    ``main`` branch, so Colab had nothing to open and the reader got "Notebook
+    not found" -- on the one path through these notebooks that CI never takes.
+    """
+
+    def test_readme_settles_the_repo_and_branch(self) -> None:
+        """The other tests are measured against README.md, so it must be clear."""
+        self.assertRegex(expected_repo_prefix(), r"^[^/]+/[^/]+/blob/\S+$")
+
+    def test_badges_use_the_repo_and_branch_readme_does(self) -> None:
+        """A badge naming another owner or branch is a link to nowhere.
+
+        Checked against README.md rather than a literal, so that renaming the
+        repository or the default branch does not mean editing this test.
+        """
+        expected = expected_repo_prefix()
+        offenders = sorted(
+            f"{path.relative_to(REPO_ROOT)} -> {match.group('repo')}"
+            for path in NOTEBOOKS
+            for match in COLAB_URL.finditer(path.read_text(encoding="utf-8"))
+            if match.group("repo") != expected
+        )
+        self.assertEqual(
+            [],
+            offenders,
+            f"These badges do not point at {expected}, so Colab cannot open them: {offenders}",
+        )
+
+    def test_badges_point_at_a_file_that_exists(self) -> None:
+        """A badge copied between notebooks can keep the path it was copied from.
+
+        The path only has to exist in the repository, not to be the notebook's
+        own: a few badges legitimately use the ``docs/tutorials`` symlink, and
+        GitHub serves those.
+        """
+        offenders = sorted(
+            f"{path.relative_to(REPO_ROOT)} -> {match.group('path')}"
+            for path in NOTEBOOKS
+            for match in COLAB_URL.finditer(path.read_text(encoding="utf-8"))
+            if not (REPO_ROOT / match.group("path")).exists()
+        )
+        self.assertEqual(
+            [],
+            offenders,
+            f"These badges name a file that is not in the repository: {offenders}",
         )
 
 

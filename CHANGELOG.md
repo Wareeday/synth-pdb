@@ -28,6 +28,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   atom count of ensembles returned by `PeptideGenerator.generate_ensemble()`.
 
 ### Fixed
+- **29 Colab badges pointed at a branch that does not exist.** The badges
+  embedded in the tutorial notebooks used `elkins/synth-pdb/blob/main`, and
+  this repository has no `main` branch, so Colab had nothing to open. All 37
+  notebook badges now use `elkins-lab/synth-pdb/blob/master`, matching the
+  badges in `README.md` and the documentation, which were already correct —
+  which is why a reader arriving from the docs site saw a working link while
+  the same notebook's own badge failed. `tests/test_notebook_colab_hygiene.py`
+  now checks every badge against the owner and branch `README.md` uses, and
+  that the file it names is in the repository.
+- **Nine tutorials killed their own kernel on Colab.** Their setup cells ended
+  with `os.kill(os.getpid(), 9)` and a printed instruction to run everything
+  again. SIGKILL is not a restart: Colab shows a crashed session and wipes the
+  output, including the instruction, so no structure appeared until the reader
+  worked out for themselves that the notebook had to be run twice. The kill is
+  gone from all nine, and `virtual_nmr_spectrometer` no longer pins
+  `numpy<2.0`, the downgrade the restart existed to force. That pin is obsolete:
+  synth-pdb requires only `numpy>=1.26.4`, and the stack installs and runs on
+  NumPy 2.x. Since Colab already ships NumPy 2.x, the pin was downgrading a
+  working runtime under packages built against it.
+  `tests/test_notebook_colab_hygiene.py` guards both, because the Colab branch
+  is one no CI run executes.
+- **Disulfide detection could claim several bonds from one cysteine.** Where
+  three or more sulfurs sat within the capture window, every close pair was
+  annotated, so a residue could appear in two or three `SSBOND` records. A
+  cysteine has one SG atom and forms at most one disulfide, so those structures
+  were chemically impossible. Pairs are now assigned shortest contact first,
+  each sulfur used once, matching what the physics engine does when it perceives
+  bonds for minimization. Structures with well-separated disulfides are
+  unaffected; a compact cysteine cluster now yields fewer records.
 - **Virtual C-beta position in 6D orientations.** `compute_6d_orientations` and
   `BatchedPeptide.get_6d_orientations` rebuilt a missing C-beta (glycine, or any
   residue without one) with the wrong chirality, about 2.45 Å from where it
