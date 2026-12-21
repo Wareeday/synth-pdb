@@ -71,8 +71,6 @@ from .data import (
     RAMACHANDRAN_PRESETS,
     RAMACHANDRAN_REGIONS,
     ROTAMER_LIBRARY,
-    SSBOND_ANNOTATION_MAX,
-    SSBOND_MIN_SEPARATION,
     STANDARD_AMINO_ACIDS,
     proline_compatible_phi,
     proline_kink_psi,
@@ -433,6 +431,85 @@ def _translate_disulfide_pairs(
     return [(residue_ids[first - 1], residue_ids[second - 1]) for first, second in disulfides]
 
 
+# Final SG-SG distance range for a named pair to count as formed. The
+# ideal bond is about 2.03 A; 2.5 A leaves room for a strained minimized
+# structure without calling sulfurs that merely sit near each other bonded.
+NAMED_DISULFIDE_SG_MIN_DISTANCE = 1.5
+NAMED_DISULFIDE_SG_MAX_DISTANCE = 2.5
+
+
+def _sg_distance(peptide: struc.AtomArray, first: int, second: int) -> float | None:
+    """Final SG-SG distance for a residue pair, or None if an SG is missing."""
+    coords = []
+    for residue in (first, second):
+        sg = peptide[(peptide.res_id == residue) & (peptide.atom_name == "SG")]
+        if len(sg) == 0:
+            return None
+        coords.append(np.asarray(sg[0].coord, dtype=float))
+    return float(np.linalg.norm(coords[0] - coords[1]))
+
+
+def _formed_named_disulfides(
+    peptide: struc.AtomArray, disulfides: list[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    """Named pairs whose final SG-SG distance is a bond distance.
+
+    SSBOND and CONECT records are written only for these pairs, so a
+    structure whose sulfurs never came together does not claim a bond
+    its coordinates do not have.
+    """
+    formed = []
+    for first, second in disulfides:
+        distance = _sg_distance(peptide, first, second)
+        if (
+            distance is not None
+            and NAMED_DISULFIDE_SG_MIN_DISTANCE <= distance <= NAMED_DISULFIDE_SG_MAX_DISTANCE
+        ):
+            formed.append((first, second))
+    return formed
+
+
+def _require_named_disulfides_formed(
+    peptide: struc.AtomArray,
+    disulfides: list[tuple[int, int]],
+    minimization_succeeded: bool,
+) -> None:
+    """Fail visibly when a named pair was not bonded.
+
+    Naming a pair is an explicit request, so quietly returning a
+    structure without that bond, or with SSBOND records for a bond that
+    never formed, would hide the failure. The caller gets an error
+    naming the pair instead, and can retry with another seed or
+    conformation. An empty list names no pairs and never fails here.
+    """
+    if not disulfides:
+        return
+    pairs = ", ".join(f"{first}-{second}" for first, second in disulfides)
+    if not minimization_succeeded:
+        raise RuntimeError(
+            f"Energy minimization failed, so the named disulfide pair(s) "
+            f"{pairs} were not bonded. No structure is returned; retry "
+            "with another seed or conformation."
+        )
+    for first, second in disulfides:
+        distance = _sg_distance(peptide, first, second)
+        if distance is None:
+            raise RuntimeError(
+                f"Named disulfide pair {first}-{second} was not bonded: "
+                "an SG atom is missing from the minimized structure. "
+                "No structure is returned."
+            )
+        if not (NAMED_DISULFIDE_SG_MIN_DISTANCE <= distance <= NAMED_DISULFIDE_SG_MAX_DISTANCE):
+            raise RuntimeError(
+                f"Named disulfide pair {first}-{second} was not bonded: "
+                f"final SG-SG distance is {distance:.2f} A, outside the "
+                f"{NAMED_DISULFIDE_SG_MIN_DISTANCE:.1f}-"
+                f"{NAMED_DISULFIDE_SG_MAX_DISTANCE:.1f} A bond range. "
+                "No structure is returned; retry with another seed or "
+                "conformation."
+            )
+
+
 def _detect_disulfide_bonds(peptide: struc.AtomArray) -> list:
     """Detect potential disulfide bonds between cysteine residues.
 
@@ -462,10 +539,7 @@ def _detect_disulfide_bonds(peptide: struc.AtomArray) -> list:
         peptide: Biotite AtomArray structure
 
     Returns:
-        List of tuples (res_id1, res_id2) representing disulfide bonds, in
-        residue order. Each residue appears at most once: a cysteine has one SG
-        atom, so where several sulfurs are mutually close the shortest contacts
-        win and the rest are dropped.
+        List of tuples (res_id1, res_id2) representing disulfide bonds
 
     Example:
         >>> disulfides = _detect_disulfide_bonds(structure)
@@ -484,8 +558,7 @@ def _detect_disulfide_bonds(peptide: struc.AtomArray) -> list:
     # Get unique residue IDs
     cys_res_ids = np.unique(cys_residues.res_id)
 
-    # Collect every candidate pair with its distance, then choose between them.
-    candidates: list[tuple[float, int, int]] = []
+    # Check all pairs of CYS residues
     for i, res_id1 in enumerate(cys_res_ids):
         for res_id2 in cys_res_ids[i + 1 :]:  # Avoid duplicates
             # Get SG atoms for both residues
@@ -498,50 +571,13 @@ def _detect_disulfide_bonds(peptide: struc.AtomArray) -> list:
                 p2 = sg2[0].coord
                 distance = np.sqrt(np.sum((p1 - p2) ** 2))
 
-                # Check if within disulfide bond range. The window is generous
-                # on purpose: a minimized structure can be strained (small
-                # cyclic rings above all), and annotating a pair the physics
-                # engine is about to pull together is what gives minimization a
-                # restraint to work on. The validator shares these bounds, so
-                # the record it checks is the record generation meant to write.
-                if SSBOND_MIN_SEPARATION <= distance <= SSBOND_ANNOTATION_MAX:
-                    candidates.append((float(distance), int(res_id1), int(res_id2)))
+                # Check if within disulfide bond range
+                # Minimized structures can be highly strained (especially small cyclic rings),
+                # so we use a generous range [1.5, 4.5] to ensure the SSBOND record is generated
+                # if the physics engine identified a bond or if residues are close enough.
+                if 1.5 <= distance <= 4.5:
+                    disulfides.append((int(res_id1), int(res_id2)))
 
-    # EDUCATIONAL NOTE - Why proximity alone is not enough:
-    # =====================================================
-    # Cysteine's SG is divalent in a thiol or disulfide, and one of its two
-    # bonds already goes to CB. The single remaining valence can reach exactly
-    # one partner, which is why a cysteine forms at most one disulfide, and why
-    # a given pair can be bonded only once rather than doubly.
-    #
-    # Proximity is symmetric and makes no such promise: in a compact
-    # structure three or more sulfurs can all sit inside the capture window, and
-    # reporting every close pair would claim two or three bonds from the same
-    # atom. Divalent sulfur cannot do that, so the result would be a structure
-    # no molecule could adopt.
-    #
-    # Resolving it is the assignment problem on a graph whose nodes are sulfurs
-    # and whose edges are candidate bonds, with each node used at most once. We
-    # take the greedy solution: sort by distance and accept a pair only if
-    # neither sulfur is already bonded. Greedy is not guaranteed to minimise the
-    # total distance, but it always yields a valid assignment, and the shortest
-    # contact is the one most likely to be a genuine bond. It is also what the
-    # physics engine does when it perceives bonds for minimization, so the
-    # annotation written here agrees with the topology simulated there.
-    candidates.sort()
-    bonded: set[int] = set()
-    for _distance, res_id1, res_id2 in candidates:
-        if res_id1 in bonded or res_id2 in bonded:
-            logger.debug(
-                f"Skipping disulfide {res_id1}-{res_id2}: a closer partner is already bonded"
-            )
-            continue
-        bonded.update((res_id1, res_id2))
-        disulfides.append((res_id1, res_id2))
-
-    # Report in residue order, which is what SSBOND records conventionally use,
-    # rather than the distance order the pairs were chosen in.
-    disulfides.sort()
     return disulfides
 
 
@@ -1889,7 +1925,7 @@ def _do_energy_minimization(
     precision: str | None = None,
     seed: int | None = None,
     disulfides: list[tuple[int, int]] | None = None,
-) -> tuple[str | None, struc.AtomArray]:
+) -> tuple[str | None, struc.AtomArray, bool]:
     """Perform OpenMM energy minimization and optional MD equilibration.
 
     This function orchestrates the physical refinement of the geometric
@@ -1913,10 +1949,15 @@ def _do_energy_minimization(
         precision: OpenMM precision.
         seed: If given, physics is run reproducibly (see EnergyMinimizer).
         disulfides: Named cysteine pairs to bond, as residue numbers. None
-            keeps automatic detection by sulfur proximity during minimization.
+            keeps automatic detection by sulfur proximity during
+            minimization. An empty list bonds nothing and suppresses
+            that automatic detection.
 
     Returns:
-        Tuple of (PDB atomic content string or None, Final AtomArray).
+        Tuple of (PDB atomic content string or None, final AtomArray,
+        whether minimization succeeded). The content is also None for a
+        successful massive-structure run, which bridges through CIF, so
+        callers that care about failure must use the success flag.
     """
 
     logger.info("Running energy minimization (OpenMM)...")
@@ -1998,7 +2039,7 @@ def _do_energy_minimization(
 
             if not success:
                 logger.error("Minimization failed. Returning un-minimized structure.")
-                return None, peptide
+                return None, peptide, False
 
             logger.info("Minimization/Equilibration successful.")
 
@@ -2087,11 +2128,16 @@ def _do_energy_minimization(
             except Exception as ptm_err:
                 logger.warning(f"Failed to restore non-standard names: {ptm_err}")
 
-            return atomic_and_ter_content, peptide
+            return atomic_and_ter_content, peptide, True
 
+    except InvalidDisulfideError:
+        # A named pair that cannot be bonded is the caller's error. It
+        # must reach the caller, not turn into an un-minimized structure
+        # that still carries SSBOND records for the pair.
+        raise
     except Exception as e:
         logger.error(f"Error during minimization workflow: {e}")
-        return None, peptide
+        return None, peptide, False
 
 
 def _assemble_output(
@@ -2124,8 +2170,10 @@ def _assemble_output(
         cyclic: Whether to add a head-to-tail CONECT record.
         output_format: "pdb", "cif", or "bcif".
         disulfides: Named pairs as structure residue IDs. When given, the
-            SSBOND and CONECT records list exactly these pairs. When None,
-            pairs are detected from sulfur distances as before.
+            SSBOND and CONECT records list the named pairs whose final
+            SG-SG distance is a bond distance. An empty list bonds
+            nothing and suppresses detection. When None, pairs are
+            detected from sulfur distances as before.
 
     Returns:
         Complete structure file as a string (pdb/cif) or bytes (bcif).
@@ -2409,9 +2457,16 @@ def _assemble_output(
 
     if disulfides is None:
         disulfides = _detect_disulfide_bonds(peptide)
-    # Named pairs are written exactly as given. Re-detecting from sulfur
-    # distances would add records for any other sulfurs that happen to end
-    # up close, which can put one cysteine in several SSBOND records.
+    else:
+        # Named pairs are not re-detected from sulfur distances, which
+        # would add records for any other sulfurs that happen to end up
+        # close and can put one cysteine in several SSBOND records. They
+        # are still checked against the final coordinates: a pair whose
+        # sulfurs never came together, for example because minimization
+        # failed, gets no SSBOND or CONECT record claiming a bond the
+        # structure does not have. generate_pdb_content turns that case
+        # into a visible error for the caller.
+        disulfides = _formed_named_disulfides(peptide, disulfides)
     ssbond_records = _generate_ssbond_records(disulfides, chain_id="A")
 
     if disulfides:
@@ -2522,15 +2577,23 @@ def generate_pdb_content(
         cyclic: Whether to generate a cyclic peptide (Head-to-Tail)
         disulfides: Cysteine pairs to bond during minimization, as 1-based
             residue numbers, for example [(6, 20), (14, 31)]. Named pairs
-            get the bonding restraint whatever their starting distance.
-            None, the default, detects pairs automatically by sulfur
-            proximity. Requires minimize_energy=True.
+            get the bonding restraint whatever their starting distance,
+            and require minimize_energy=True. If minimization fails or a
+            named pair does not end at a bond distance, this raises
+            RuntimeError naming the pair instead of returning a structure
+            without the requested bond. None, the default, detects pairs
+            automatically by sulfur proximity. An empty list bonds
+            nothing and suppresses that automatic detection, with or
+            without minimization.
 
     Returns:
         str: Complete PDB file content
 
     Raises:
-        ValueError: If invalid conformation name or structure syntax provided
+        ValueError: If invalid conformation name or structure syntax provided,
+            or a named disulfide pair is invalid (InvalidDisulfideError)
+        RuntimeError: If a named disulfide pair was not bonded because
+            minimization failed or the pair did not close
 
     EDUCATIONAL NOTE - Why Per-Region Conformations Matter:
     Real proteins have mixed secondary structures. For example:
@@ -2572,7 +2635,7 @@ def generate_pdb_content(
        "wrong" sequence to a "right" fold, a key test for discriminative models.
 
     """
-    if disulfides is not None and not minimize_energy:
+    if disulfides and not minimize_energy:
         raise InvalidDisulfideError(
             "Named disulfide pairs are bonded during minimization, so "
             "disulfides requires minimize_energy=True."
@@ -2641,7 +2704,7 @@ def generate_pdb_content(
 
     named_disulfides: list[tuple[int, int]] | None = None
     if disulfides is not None:
-        if len(chain_sequences) > 1:
+        if disulfides and len(chain_sequences) > 1:
             raise InvalidDisulfideError(
                 "Named disulfide pairs use residue numbers from one sequence, "
                 "so they cannot be combined with a multi-chain sequence."
@@ -2689,9 +2752,14 @@ def generate_pdb_content(
     # translated pairs for both bonding and the SSBOND records.
     structure_disulfides: list[tuple[int, int]] | None = None
     if named_disulfides is not None:
-        structure_disulfides = _translate_disulfide_pairs(
-            peptide, chain_sequences[0], named_disulfides
-        )
+        if named_disulfides:
+            structure_disulfides = _translate_disulfide_pairs(
+                peptide, chain_sequences[0], named_disulfides
+            )
+        else:
+            # Bond nothing: the empty list reaches assembly as-is, where
+            # it suppresses distance-based detection of SSBOND records.
+            structure_disulfides = []
 
     # Optional energy minimization / MD equilibration via OpenMM
     atomic_and_ter_content: str | None = None
@@ -2701,7 +2769,7 @@ def generate_pdb_content(
         for seq in chain_sequences:
             flat_sequence.extend(seq)
 
-        atomic_and_ter_content, peptide = _do_energy_minimization(
+        atomic_and_ter_content, peptide, minimization_succeeded = _do_energy_minimization(
             peptide,
             flat_sequence,
             forcefield,
@@ -2719,6 +2787,12 @@ def generate_pdb_content(
             seed=actual_seed,
             disulfides=structure_disulfides,
         )
+        if structure_disulfides:
+            # Named pairs are an explicit request. A failed minimization
+            # or a pair that never closed is an error the caller sees,
+            # not a returned structure silently missing the bond or
+            # carrying SSBOND records for a bond that never formed.
+            _require_named_disulfides_formed(peptide, structure_disulfides, minimization_succeeded)
 
     # Assemble final structure with B-factors, occupancy, and metadata
     total_res_count = sum(len(s) for s in chain_sequences)

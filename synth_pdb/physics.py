@@ -372,7 +372,8 @@ class EnergyMinimizer:
             disulfides: Named cysteine pairs to bond, as residue numbers, for
                 example [(6, 20), (14, 31)]. Named pairs are bonded whatever
                 their starting distance. None, the default, detects pairs
-                automatically by sulfur proximity.
+                automatically by sulfur proximity. An empty list bonds
+                nothing and suppresses that automatic detection.
             coordination: Optional list of (ion_name, [res_indices]) for metal constraints.
 
         ### Educational Note - Computational Efficiency:
@@ -431,7 +432,8 @@ class EnergyMinimizer:
             disulfides: Named cysteine pairs to bond, as residue numbers, for
                 example [(6, 20), (14, 31)]. Named pairs are bonded whatever
                 their starting distance. None, the default, detects pairs
-                automatically by sulfur proximity.
+                automatically by sulfur proximity. An empty list bonds
+                nothing and suppresses that automatic detection.
             coordination: Optional list of (ion_name, [res_indices]) for metal constraints.
 
         ### Educational Note - Thermal Equilibration:
@@ -506,7 +508,8 @@ class EnergyMinimizer:
             disulfides: Named cysteine pairs to bond, as residue numbers, for
                 example [(6, 20), (14, 31)]. Named pairs are bonded whatever
                 their starting distance. None, the default, detects pairs
-                automatically by sulfur proximity.
+                automatically by sulfur proximity. An empty list bonds
+                nothing and suppresses that automatic detection.
             coordination: Optional list of (ion_name, [res_indices]) for metal constraints.
 
         Returns:
@@ -901,7 +904,8 @@ class EnergyMinimizer:
                 (may be mutated with metal-site restraints).
             atom_list: Current atom list (passed through / re-derived here).
             disulfides_param: Named cysteine pairs to bond, as residue
-                numbers. None keeps automatic detection by sulfur proximity.
+                numbers. None keeps automatic detection by sulfur proximity;
+                an empty list bonds nothing and suppresses detection.
 
         Returns:
             ``(modeller, added_bonds, salt_bridge_restraints,
@@ -991,31 +995,30 @@ class EnergyMinimizer:
                 first, second = str(pair[0]), str(pair[1])
                 if first == second:
                     raise InvalidDisulfideError(
-                        f"Invalid disulfide pair {first}-{second}: a residue "
-                        "cannot bond to itself."
+                        f"Invalid disulfide pair {first}-{second}: a residue cannot bond to itself."
                     )
                 sg_atoms = []
                 for residue_id in (first, second):
                     residue = residues_by_id.get(residue_id)
                     if residue is None:
-                        raise ValueError(
+                        raise InvalidDisulfideError(
                             f"Invalid disulfide pair {first}-{second}: residue "
                             f"{residue_id} is not in the structure."
                         )
                     if residue.name not in CYSTEINE_RESIDUE_NAMES:
-                        raise ValueError(
+                        raise InvalidDisulfideError(
                             f"Invalid disulfide pair {first}-{second}: residue "
                             f"{residue_id} is {residue.name}, not cysteine."
                         )
                     if residue_id in named_used:
-                        raise ValueError(
+                        raise InvalidDisulfideError(
                             f"Invalid disulfide pair {first}-{second}: residue "
                             f"{residue_id} is named in more than one disulfide pair."
                         )
                     named_used.add(residue_id)
                     sg = next((a for a in residue.atoms() if a.name == "SG"), None)
                     if sg is None:
-                        raise ValueError(
+                        raise InvalidDisulfideError(
                             f"Invalid disulfide pair {first}-{second}: residue "
                             f"{residue_id} has no SG atom to bond."
                         )
