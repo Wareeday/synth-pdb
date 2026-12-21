@@ -11,12 +11,18 @@ quick tier.
 """
 
 import argparse
+import shutil
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+from synth_pdb import generator as generator_module
+from synth_pdb import physics as physics_module
 from synth_pdb.generator import (
     _assemble_output,
+    _formed_named_disulfides,
+    _require_named_disulfides_formed,
     _translate_disulfide_pairs,
     _validate_disulfide_pairs,
     generate_pdb_content,
@@ -207,6 +213,207 @@ class TestCappedNumbering:
         # Residue 7 has a sulfur near both named sulfurs. It gets no
         # record, because it was not named.
         assert _ssbond_pairs(pdb) == [(3, 5)]
+
+
+class TestPhysicsInvalidPairs:
+    """All five named-pair checks in physics raise the dedicated type.
+
+    A bare ValueError there would be caught as an ordinary simulation
+    failure and turned into a silent un-minimized structure.
+    """
+
+    @staticmethod
+    def _run_setup(monkeypatch, residues, pairs):
+        class FakeAtom:
+            def __init__(self, name):
+                self.name = name
+
+        class FakeResidue:
+            def __init__(self, res_id, name, atom_names):
+                self.id = str(res_id)
+                self.name = name
+                self._atoms = [FakeAtom(atom_name) for atom_name in atom_names]
+
+            def atoms(self):
+                return list(self._atoms)
+
+        class FakeTopology:
+            def __init__(self, fake_residues):
+                self._residues = fake_residues
+                self.bonds_added = []
+
+            def residues(self):
+                return list(self._residues)
+
+            def bonds(self):
+                return []
+
+            def addBond(self, first, second):
+                self.bonds_added.append((first, second))
+
+        topology = FakeTopology(
+            [FakeResidue(res_id, name, atoms) for res_id, name, atoms in residues]
+        )
+        fake_app = SimpleNamespace(Modeller=lambda topo, positions: SimpleNamespace(topology=topo))
+        monkeypatch.setattr(physics_module, "app", fake_app)
+        minimizer = object.__new__(EnergyMinimizer)
+        return minimizer._setup_openmm_modeller(
+            topology,
+            positions=None,
+            add_hydrogens=False,
+            cyclic=False,
+            coordination_param=[],
+            atom_list=[],
+            disulfides_param=pairs,
+        )
+
+    @pytest.mark.parametrize(
+        ("residues", "pairs", "message"),
+        [
+            (
+                [(6, "CYS", ["SG"]), (20, "CYS", ["SG"])],
+                [(6, 6)],
+                "cannot bond to itself",
+            ),
+            (
+                [(6, "CYS", ["SG"])],
+                [(6, 99)],
+                "residue 99 is not in the structure",
+            ),
+            (
+                [(1, "ALA", ["CB"]), (6, "CYS", ["SG"])],
+                [(1, 6)],
+                "residue 1 is ALA, not cysteine",
+            ),
+            (
+                [
+                    (6, "CYS", ["SG"]),
+                    (14, "CYS", ["SG"]),
+                    (20, "CYS", ["SG"]),
+                ],
+                [(6, 20), (6, 14)],
+                "residue 6 is named in more than one",
+            ),
+            (
+                [(6, "CYS", ["CB"]), (20, "CYS", ["SG"])],
+                [(6, 20)],
+                "residue 6 has no SG atom",
+            ),
+        ],
+    )
+    def test_each_check_raises_invalid_disulfide_error(self, monkeypatch, residues, pairs, message):
+        with pytest.raises(InvalidDisulfideError, match=message):
+            self._run_setup(monkeypatch, residues, pairs)
+
+
+class TestNamedPairFailureIsVisible:
+    """A named pair that never forms must not produce SSBOND records."""
+
+    def test_records_omit_a_pair_whose_sulfurs_never_met(self):
+        structure = _capped_structure()
+        sg_index = next(
+            i
+            for i in range(structure.array_length())
+            if structure.res_id[i] == 5 and structure.atom_name[i] == "SG"
+        )
+        structure.coord[sg_index] = (20.0, 0.0, 0.0)
+        assert _formed_named_disulfides(structure, [(3, 5)]) == []
+        pdb = _assemble_output(
+            structure,
+            atomic_and_ter_content=None,
+            sequence_length=6,
+            cyclic=False,
+            output_format="pdb",
+            disulfides=[(3, 5)],
+        )
+        assert _ssbond_pairs(pdb) == []
+        assert "CONECT" not in pdb
+
+    def test_formed_pair_passes_and_unformed_pair_raises(self):
+        structure = _capped_structure()
+        _require_named_disulfides_formed(structure, [(3, 5)], True)
+        with pytest.raises(RuntimeError, match=r"pair 3-7 was not bonded"):
+            # Residue 7 in this fixture is a cysteine, but moving its
+            # sulfur away is clearer than relying on fixture geometry.
+            moved = _capped_structure()
+            sg_index = next(
+                i
+                for i in range(moved.array_length())
+                if moved.res_id[i] == 7 and moved.atom_name[i] == "SG"
+            )
+            moved.coord[sg_index] = (20.0, 0.0, 0.0)
+            _require_named_disulfides_formed(moved, [(3, 7)], True)
+
+    def test_failed_minimization_raises_even_if_sulfurs_sit_close(self):
+        structure = _capped_structure()
+        with pytest.raises(RuntimeError, match="minimization failed"):
+            _require_named_disulfides_formed(structure, [(3, 5)], False)
+
+    def test_empty_list_never_fails_the_formed_check(self):
+        _require_named_disulfides_formed(_capped_structure(), [], False)
+
+    @staticmethod
+    def _fake_minimizer(monkeypatch, behaviour):
+        class FakeMinimizer:
+            def __init__(self, **kwargs):
+                pass
+
+            def add_hydrogens_and_minimize(self, input_path, output_path, **kwargs):
+                if behaviour == "fail":
+                    return False
+                if behaviour == "invalid":
+                    raise InvalidDisulfideError(
+                        "Invalid disulfide pair 2-11: residue 11 is not in the structure."
+                    )
+                # Report success without moving any atoms, so the named
+                # sulfurs stay wherever the builder put them.
+                shutil.copyfile(input_path, output_path)
+                return True
+
+        monkeypatch.setattr(physics_module, "HAS_OPENMM", True)
+        monkeypatch.setattr(generator_module, "EnergyMinimizer", FakeMinimizer)
+
+    @pytest.mark.parametrize(
+        ("behaviour", "error", "message"),
+        [
+            ("fail", RuntimeError, "minimization failed"),
+            ("copy", RuntimeError, r"pair 2-11 was not bonded"),
+            ("invalid", InvalidDisulfideError, "not in the structure"),
+        ],
+    )
+    def test_generate_raises_instead_of_writing_records(
+        self, monkeypatch, behaviour, error, message
+    ):
+        self._fake_minimizer(monkeypatch, behaviour)
+        with pytest.raises(error, match=message):
+            generate_pdb_content(
+                sequence_str="ACAAAAAAAACA",
+                minimize_energy=True,
+                disulfides=[(2, 11)],
+                seed=1,
+            )
+
+
+class TestEmptyDisulfideList:
+    """disulfides=[] bonds nothing and suppresses automatic detection."""
+
+    def test_empty_list_suppresses_record_detection(self):
+        # The fixture sulfurs sit at bonding distance, so detection
+        # would write records. The empty list must write none.
+        pdb = _assemble_output(
+            _capped_structure(),
+            atomic_and_ter_content=None,
+            sequence_length=6,
+            cyclic=False,
+            output_format="pdb",
+            disulfides=[],
+        )
+        assert _ssbond_pairs(pdb) == []
+        assert "CONECT" not in pdb
+
+    def test_empty_list_needs_no_minimization(self):
+        pdb = generate_pdb_content(sequence_str="ACGCA", disulfides=[], seed=1)
+        assert "SSBOND" not in pdb
 
 
 @pytest.mark.slow
