@@ -19,6 +19,7 @@ import pytest
 
 from synth_pdb import generator as generator_module
 from synth_pdb import physics as physics_module
+from synth_pdb.data import SSBOND_BONDED_MAX, SSBOND_MIN_SEPARATION
 from synth_pdb.generator import (
     _assemble_output,
     _formed_named_disulfides,
@@ -343,6 +344,34 @@ class TestNamedPairFailureIsVisible:
             )
             moved.coord[sg_index] = (20.0, 0.0, 0.0)
             _require_named_disulfides_formed(moved, [(3, 7)], True)
+
+    @pytest.mark.parametrize(
+        ("distance", "formed"),
+        [
+            (SSBOND_MIN_SEPARATION - 0.1, False),
+            (SSBOND_MIN_SEPARATION + 0.1, True),
+            (SSBOND_BONDED_MAX - 0.1, True),
+            (SSBOND_BONDED_MAX + 0.15, False),
+        ],
+    )
+    def test_formed_uses_the_shared_bonded_range(self, distance, formed):
+        # The fixture puts residue 3's sulfur at the origin, so moving
+        # residue 5's sulfur along x sets the SG-SG distance directly.
+        # The last case sits inside the wider annotation window but
+        # past the bonded bound, so it must not count as formed.
+        structure = _capped_structure()
+        sg_index = next(
+            i
+            for i in range(structure.array_length())
+            if structure.res_id[i] == 5 and structure.atom_name[i] == "SG"
+        )
+        structure.coord[sg_index] = (distance, 0.0, 0.0)
+        assert _formed_named_disulfides(structure, [(3, 5)]) == ([(3, 5)] if formed else [])
+        if formed:
+            _require_named_disulfides_formed(structure, [(3, 5)], True)
+        else:
+            with pytest.raises(RuntimeError, match=r"pair 3-5 was not bonded"):
+                _require_named_disulfides_formed(structure, [(3, 5)], True)
 
     def test_failed_minimization_raises_even_if_sulfurs_sit_close(self):
         structure = _capped_structure()
