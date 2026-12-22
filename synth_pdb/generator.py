@@ -72,6 +72,7 @@ from .data import (
     RAMACHANDRAN_REGIONS,
     ROTAMER_LIBRARY,
     SSBOND_ANNOTATION_MAX,
+    SSBOND_BONDED_MAX,
     SSBOND_MIN_SEPARATION,
     STANDARD_AMINO_ACIDS,
     proline_compatible_phi,
@@ -433,13 +434,6 @@ def _translate_disulfide_pairs(
     return [(residue_ids[first - 1], residue_ids[second - 1]) for first, second in disulfides]
 
 
-# Final SG-SG distance range for a named pair to count as formed. The
-# ideal bond is about 2.03 A; 2.5 A leaves room for a strained minimized
-# structure without calling sulfurs that merely sit near each other bonded.
-NAMED_DISULFIDE_SG_MIN_DISTANCE = 1.5
-NAMED_DISULFIDE_SG_MAX_DISTANCE = 2.5
-
-
 def _sg_distance(peptide: struc.AtomArray, first: int, second: int) -> float | None:
     """Final SG-SG distance for a residue pair, or None if an SG is missing."""
     coords = []
@@ -458,15 +452,15 @@ def _formed_named_disulfides(
 
     SSBOND and CONECT records are written only for these pairs, so a
     structure whose sulfurs never came together does not claim a bond
-    its coordinates do not have.
+    its coordinates do not have. Formed means the shared bonded range,
+    SSBOND_MIN_SEPARATION to SSBOND_BONDED_MAX, the same bounds the
+    validator uses, not the wider annotation window that detection
+    uses before minimization has closed a pair.
     """
     formed = []
     for first, second in disulfides:
         distance = _sg_distance(peptide, first, second)
-        if (
-            distance is not None
-            and NAMED_DISULFIDE_SG_MIN_DISTANCE <= distance <= NAMED_DISULFIDE_SG_MAX_DISTANCE
-        ):
+        if distance is not None and SSBOND_MIN_SEPARATION <= distance <= SSBOND_BONDED_MAX:
             formed.append((first, second))
     return formed
 
@@ -501,12 +495,12 @@ def _require_named_disulfides_formed(
                 "an SG atom is missing from the minimized structure. "
                 "No structure is returned."
             )
-        if not (NAMED_DISULFIDE_SG_MIN_DISTANCE <= distance <= NAMED_DISULFIDE_SG_MAX_DISTANCE):
+        if not (SSBOND_MIN_SEPARATION <= distance <= SSBOND_BONDED_MAX):
             raise RuntimeError(
                 f"Named disulfide pair {first}-{second} was not bonded: "
                 f"final SG-SG distance is {distance:.2f} A, outside the "
-                f"{NAMED_DISULFIDE_SG_MIN_DISTANCE:.1f}-"
-                f"{NAMED_DISULFIDE_SG_MAX_DISTANCE:.1f} A bond range. "
+                f"{SSBOND_MIN_SEPARATION:.1f}-"
+                f"{SSBOND_BONDED_MAX:.1f} A bond range. "
                 "No structure is returned; retry with another seed or "
                 "conformation."
             )
