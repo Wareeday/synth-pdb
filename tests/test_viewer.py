@@ -71,6 +71,19 @@ class TestMolecularViewer:
         assert "Style:" in html
         assert "Color:" in html
 
+    def test_html_has_no_placeholder_tags(self):
+        """Visible text must not carry tags like [GHOST] or [RESET].
+
+        They were left behind when the source's emoji were swapped for ASCII,
+        and showed up in the page as literal text.
+        """
+        import re
+
+        pdb_data = "ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N"
+        html = _create_3dmol_html(pdb_data, "test.pdb", "cartoon", "spectrum")
+        body = html[html.index("<body>") : html.index("<script>", html.index("<body>"))]
+        assert re.findall(r"\[[A-Z]{2,}\]", body) == []
+
     def test_html_has_instructions(self):
         """Test that HTML includes user instructions."""
         pdb_data = "ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N"

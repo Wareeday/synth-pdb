@@ -66,7 +66,7 @@ def calculate_torsion_angles(atom_array: struc.AtomArray) -> list[dict[str, Any]
         entry = {"residue": res_name, "res_id": res_id, "phi": p, "psi": ps, "omega": o}
         results.append(entry)
 
-    logger.info(f"Calculated angles for {len(results)} residues.")
+    logger.info("Calculated angles for %s residues.", len(results))
     return results
 
 
@@ -79,7 +79,7 @@ def export_torsion_angles(data: list[dict[str, Any]], output_file: str, fmt: str
         fmt: Format 'csv' or 'json'.
 
     """
-    logger.info(f"Exporting torsion angles to {output_file} ({fmt})...")
+    logger.info("Exporting torsion angles to %s (%s)...", output_file, fmt)
 
     if fmt.lower() == "json":
         with open(output_file, "w") as f:

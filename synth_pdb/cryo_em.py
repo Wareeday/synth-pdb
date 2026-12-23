@@ -15,6 +15,8 @@ except ImportError:
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
+from ._logging import DefaultFormat
+
 logger = logging.getLogger(__name__)
 
 # EDUCATIONAL OVERVIEW - Cryo-EM Density Simulation:
@@ -75,7 +77,11 @@ def generate_density_map(
     grid_dims = np.ceil((c_max - c_min) / grid_spacing).astype(int)
     density = np.zeros(grid_dims)
 
-    logger.info(f"Generating Cryo-EM map with dimensions {grid_dims} and spacing {grid_spacing}A")
+    logger.info(
+        "Generating Cryo-EM map with dimensions %s and spacing %sA",
+        grid_dims,
+        DefaultFormat(grid_spacing),
+    )
 
     # 2. Voxelization
     # For each atom in each model, we increment the corresponding voxel.
@@ -101,7 +107,7 @@ def generate_density_map(
     # 4. Gaussian Blurring (Resolution Simulation)
     # This turns the "point cloud" into a continuous density volume.
     sigma_voxels = (resolution / 3.0) / grid_spacing
-    logger.debug(f"Applying Gaussian blur with sigma={sigma_voxels:.2f} voxels")
+    logger.debug("Applying Gaussian blur with sigma=%.2f voxels", sigma_voxels)
 
     blurred_density = gaussian_filter(density, sigma=sigma_voxels)
 
@@ -153,7 +159,7 @@ def save_mrc_file(
         # Ensure the statistics are calculated correctly
         mrc.update_header_stats()
 
-    logger.info(f"Successfully saved Cryo-EM map to {path}")
+    logger.info("Successfully saved Cryo-EM map to %s", path)
 
 
 class CryoEMSimulator:

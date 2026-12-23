@@ -474,7 +474,7 @@ def predict_chemical_shifts(
     for res_name, parent_name in _PARENT_MAP.items():
         mask = working_struc.res_name == res_name
         if np.any(mask):
-            logger.debug(f"Mapping {res_name} -> {parent_name} for shift prediction.")
+            logger.debug("Mapping %s -> %s for shift prediction.", res_name, parent_name)
             working_struc.res_name[mask] = parent_name
             if res_name in _D_AMINO_ACIDS:
                 has_d_amino_acids = True
@@ -644,7 +644,7 @@ def calculate_csi(
     for res_name, parent_name in _PARENT_MAP.items():
         mask = working_struc.res_name == res_name
         if np.any(mask):
-            logger.debug(f"Mapping {res_name} -> {parent_name} for CSI calculation.")
+            logger.debug("Mapping %s -> %s for CSI calculation.", res_name, parent_name)
             working_struc.res_name[mask] = parent_name
 
     return cast(dict[str, dict[int, float]], _calculate_csi(shifts, working_struc))
@@ -734,7 +734,7 @@ def get_secondary_structure(
     for res_name, parent_name in _PARENT_MAP.items():
         mask = working_struc.res_name == res_name
         if np.any(mask):
-            logger.debug(f"Mapping {res_name} -> {parent_name} for SS assignment.")
+            logger.debug("Mapping %s -> %s for SS assignment.", res_name, parent_name)
             working_struc.res_name[mask] = parent_name
             if res_name in _D_AMINO_ACIDS:
                 has_d_amino_acids = True
@@ -971,7 +971,7 @@ def read_shift_file(file_path: str) -> list[dict[str, Any]]:
         # This confirms that the researcher's file was correctly ingested
         # and ready for the alignment step in the main pipeline.
         # Reports the number of atoms found in the dataset.
-        logger.info(f"Successfully parsed {len(shifts)} chemical shifts from {file_path}.")
+        logger.info("Successfully parsed %s chemical shifts from %s.", len(shifts), file_path)
         return shifts
 
     except Exception as e:

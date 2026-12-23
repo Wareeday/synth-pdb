@@ -11,17 +11,21 @@ so you can also run it locally or host your own copy, as described below.
 
 ## What it does
 
+Settings live in the sidebar (on a phone, open it with the arrow at the top left). The
+page builds a structure as soon as it opens, so there is always something to look at.
+
 - **Generate**: build a structure from a sequence, a conformation preset or per-region
-  structure, and a seed. The page shows it in a 3D viewer, offers the PDB file for
-  download, and validates it (violations, notes, Ramachandran and rotamer statistics).
-  It also shows the `synth-pdb` command that rebuilds the same coordinates, so anything
-  you make in the browser can be reproduced from the terminal.
+  structure, and a seed. It appears in a 3D viewer with cartoon, stick and sphere styles,
+  coloured N-to-C, by secondary structure or by chain, and you can download the PDB file.
+- **Validation**: violations, notes, and Ramachandran and rotamer statistics.
 - **NMR data**: predicted backbone chemical shifts as a table and CSV file, and synthetic
   NOE distance restraints as a NEF file (see the [NMR guide](../guides/nmr-spectroscopists.md)), with an adjustable
   distance cutoff.
-- **Stress tests**: inputs at the edge of what the generator handles, such as a
-  tryptophan helix with maximal torsion noise or a D-amino acid peptide, to see what the
-  validator catches.
+- **Reproduce**: the `synth-pdb` command that rebuilds the same coordinates, so anything
+  you make in the browser can be reproduced from the terminal.
+- **Stress tests**: the sidebar's **Start from** menu loads inputs at the edge of what the
+  generator handles, such as a tryptophan helix with maximal torsion noise or a D-amino
+  acid peptide, to see what the validator catches.
 
 Energy minimization and cyclic peptides need [OpenMM](https://openmm.org). The demo's
 requirements include it; if it isn't installed, those options are switched off. Sequences

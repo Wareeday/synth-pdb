@@ -860,7 +860,7 @@ def main() -> None:
                     args.prompt = sys.stdin.read().strip()
 
                 if args.prompt:
-                    logger.debug(f"Read prompt from stdin: {args.prompt}")
+                    logger.debug("Read prompt from stdin: %s", args.prompt)
             except EOFError:
                 pass
 
@@ -874,7 +874,7 @@ def main() -> None:
                 # Inform the user what the prompt was translated into
                 if llm_args:
                     args_str = " ".join(f"--{k} {v}" for k, v in llm_args.items())
-                    logger.info(f"Translated prompt into: {args_str}")
+                    logger.info("Translated prompt into: %s", args_str)
                 else:
                     logger.warning(
                         "No specific structural instructions identified in prompt. Using defaults."
@@ -904,7 +904,8 @@ def main() -> None:
         args.validate = True
         args.guarantee_valid = False  # Disable guarantee-valid if best-of-N is used
         logger.info(
-            f"--best-of-N is set to {args.best_of_N}. Generating multiple PDBs to find the one with fewest violations."
+            "--best-of-N is set to %s. Generating multiple PDBs to find the one with fewest violations.",
+            args.best_of_N,
         )
     elif args.guarantee_valid:  # Only apply if best-of-N is not active
         args.validate = True
@@ -916,7 +917,8 @@ def main() -> None:
     if args.refine_clashes > 0:
         args.validate = True  # Refinement implies validation during initial generation
         logger.info(
-            f"--refine-clashes is set to {args.refine_clashes}. Validation will be performed."
+            "--refine-clashes is set to %s. Validation will be performed.",
+            args.refine_clashes,
         )
 
     if args.cyclic:
@@ -950,7 +952,7 @@ def main() -> None:
             pqr_file = args.output if args.output else "docking_prep.pqr"
             success = prep.write_pqr(args.input_pdb, pqr_file)
             if success:
-                logger.info(f"Docking preparation complete. PQR file: {pqr_file}")
+                logger.info("Docking preparation complete. PQR file: %s", pqr_file)
             else:
                 logger.error("Docking preparation failed.")
                 sys.exit(1)
@@ -979,12 +981,12 @@ def main() -> None:
 
                 if max_residue > 0:
                     args.length = max_residue
-                    logger.info(f"Inferred length={max_residue} from --structure parameter")
+                    logger.info("Inferred length=%s from --structure parameter", max_residue)
                 else:
                     logger.error("Could not infer length from --structure parameter")
                     sys.exit(1)
             except Exception as e:
-                logger.error(f"Failed to parse --structure parameter: {e}")
+                logger.error("Failed to parse --structure parameter: %s", e)
                 sys.exit(1)
         else:
             # No structure parameter, use default length of 10
@@ -1003,9 +1005,9 @@ def main() -> None:
             # Read restraints first (the function now expects a list)
             restraints = read_nef_restraints(args.input_nef)
             generate_pymol_script(args.input_pdb, restraints, args.output_pml)
-            logger.info(f"PyMOL script generated successfully: {args.output_pml}")
+            logger.info("PyMOL script generated successfully: %s", args.output_pml)
         except Exception as e:
-            logger.error(f"Failed to generate PyMOL script: {e}")
+            logger.error("Failed to generate PyMOL script: %s", e)
             sys.exit(1)
         return  # Exit after visualization generation
 
@@ -1028,15 +1030,16 @@ def main() -> None:
             )
             # target_sequence is passed to generate_ensemble
             target_sequence = res_list
-            logger.info(f"Generated random sequence for decoys: {'-'.join(res_list)}")
+            logger.info("Generated random sequence for decoys: %s", "-".join(res_list))
 
-        logger.info(f"Starting Decoy Ensemble Generation for: {target_sequence}")
+        logger.info("Starting Decoy Ensemble Generation for: %s", target_sequence)
         # Parse RMSD range
         rmsd_min, rmsd_max = 0.0, 999.0
         if args.rmsd_range:
             if "-" not in args.rmsd_range:
                 logger.error(
-                    f"Invalid RMSD range: {args.rmsd_range}. Use format MIN-MAX (e.g. 2.0-5.0)"
+                    "Invalid RMSD range: %s. Use format MIN-MAX (e.g. 2.0-5.0)",
+                    args.rmsd_range,
                 )
                 sys.exit(1)
                 return
@@ -1045,7 +1048,8 @@ def main() -> None:
                 rmsd_min, rmsd_max = float(min_s), float(max_s)
             except ValueError:
                 logger.error(
-                    f"Invalid RMSD range: {args.rmsd_range}. Use format MIN-MAX (e.g. 2.0-5.0)"
+                    "Invalid RMSD range: %s. Use format MIN-MAX (e.g. 2.0-5.0)",
+                    args.rmsd_range,
                 )
                 sys.exit(1)
                 return
@@ -1066,7 +1070,7 @@ def main() -> None:
             minimize=args.minimize,
             forcefield=args.forcefield,
         )
-        logger.info(f"Generated {len(ensemble)} decoys within {args.rmsd_range} A RMSD.")
+        logger.info("Generated %s decoys within %s A RMSD.", len(ensemble), args.rmsd_range)
         return
 
     if args.mode == "dataset":
@@ -1093,7 +1097,11 @@ def main() -> None:
                 return
             from .quality.interpolate import interpolate_structures
 
-            logger.info(f"Interpolating structures between {args.start_pdb} and {args.end_pdb}...")
+            logger.info(
+                "Interpolating structures between %s and %s...",
+                args.start_pdb,
+                args.end_pdb,
+            )
             # signature: (start_pdb_path: str, end_pdb_path: str, steps: int, output_prefix: str)
             interpolate_structures(
                 args.start_pdb, args.end_pdb, args.steps, args.output or "interpolation"
@@ -1108,7 +1116,7 @@ def main() -> None:
                 return
             from .quality.cluster import cluster_structures
 
-            logger.info(f"Clustering structures matching pattern: {args.input_pattern}...")
+            logger.info("Clustering structures matching pattern: %s...", args.input_pattern)
             # signature: (input_pattern: str, n_clusters: int, output_dir: str, random_seed: int = 42)
             # Returns None, saves files to output_dir
             cluster_structures(
@@ -1154,7 +1162,7 @@ def main() -> None:
             )
             target_sequence = "-".join(res_list)
 
-        logger.info(f"Generating Cryo-EM density map for sequence: {target_sequence}")
+        logger.info("Generating Cryo-EM density map for sequence: %s", target_sequence)
 
         # 1. Generate Ensemble (Ensemble-averaging makes for more realistic maps)
         bg = BatchedGenerator(target_sequence, n_batch=args.n_decoys, full_atom=True)
@@ -1168,7 +1176,7 @@ def main() -> None:
         # 3. Save MRC
         mrc_file = args.mrc_output or "synthetic_density.mrc"
         save_mrc_file(mrc_file, grid, origin, spacing=1.0)
-        logger.info(f"Cryo-EM density map saved to {mrc_file} at {args.resolution}A resolution.")
+        logger.info("Cryo-EM density map saved to %s at %sA resolution.", mrc_file, args.resolution)
 
         # 4. Optional Visualization (Not yet implemented for maps)
         if args.visualize:
@@ -1202,7 +1210,7 @@ def main() -> None:
             )
             target_sequence = "-".join(res_list)
 
-        logger.info(f"Generating SAXS profile for sequence: {target_sequence}")
+        logger.info("Generating SAXS profile for sequence: %s", target_sequence)
 
         # 1. Generate Ensemble
         bg = BatchedGenerator(target_sequence, n_batch=args.n_decoys, full_atom=True)
@@ -1222,7 +1230,7 @@ def main() -> None:
                 avg_intensity = np.mean(all_intensities, axis=0)
                 out_file = args.saxs_output or "synthetic_saxs.dat"
                 export_saxs_profile(q_vals, avg_intensity, out_file)
-                logger.info(f"SAXS simulation complete. Profile saved to {out_file}")
+                logger.info("SAXS simulation complete. Profile saved to %s", out_file)
             else:
                 logger.error("SAXS simulation failed: No intensities calculated.")
                 sys.exit(1)
@@ -1255,7 +1263,7 @@ def main() -> None:
                     pass
 
         except Exception as e:
-            logger.error(f"SAXS simulation failed: {e}")
+            logger.error("SAXS simulation failed: %s", e)
             sys.exit(1)
 
         return
@@ -1275,7 +1283,7 @@ def main() -> None:
 
     internal_format = "pdb" if args.format == "pdb" else "cif"
     for attempt_num in range(1, generation_attempts + 1):
-        logger.info(f"Generation attempt {attempt_num}/{generation_attempts}.")
+        logger.info("Generation attempt %s/%s.", attempt_num, generation_attempts)
         # Each retry needs a different random stream, otherwise --seed makes every
         # --guarantee-valid / --best-of-N attempt identical. Offsetting the seed by
         # the attempt number keeps the whole run reproducible, and attempt 1 uses
@@ -1322,7 +1330,8 @@ def main() -> None:
 
             if not current_content:
                 logger.warning(
-                    f"Failed to generate PDB content in attempt {attempt_num}. Skipping."
+                    "Failed to generate PDB content in attempt %s. Skipping.",
+                    attempt_num,
                 )
                 continue
 
@@ -1342,7 +1351,9 @@ def main() -> None:
                     current_violations = validator.get_violations()
                     current_warnings = validator.get_warnings()
                     logger.debug(
-                        f"Validator returned {len(current_violations)} violations for attempt {attempt_num}."
+                        "Validator returned %s violations for attempt %s.",
+                        len(current_violations),
+                        attempt_num,
                     )
 
                 if args.quality_filter:
@@ -1357,22 +1368,28 @@ def main() -> None:
 
                         if prob < args.quality_score_cutoff:
                             logger.warning(
-                                f"Quality Filter Reject (Attempt {attempt_num}): Score {prob:.2f} < {args.quality_score_cutoff}"
+                                "Quality Filter Reject (Attempt %s): Score %.2f < %s",
+                                attempt_num,
+                                prob,
+                                args.quality_score_cutoff,
                             )
                             continue  # Retry
                         else:
                             logger.info(
-                                f"Quality Filter Pass (Attempt {attempt_num}): Score {prob:.2f}"
+                                "Quality Filter Pass (Attempt %s): Score %.2f",
+                                attempt_num,
+                                prob,
                             )
                     except ImportError as e:
-                        logger.warning(f"Quality Filter unavailable ({e}). Skipping filter.")
+                        logger.warning("Quality Filter unavailable (%s). Skipping filter.", e)
                     except Exception as e:
-                        logger.warning(f"Quality Filter failed: {e}. Skipping.")
+                        logger.warning("Quality Filter failed: %s. Skipping.", e)
 
             if args.guarantee_valid:
                 if not current_violations:
                     logger.info(
-                        f"Successfully generated a valid PDB file after {attempt_num} attempts."
+                        "Successfully generated a valid PDB file after %s attempts.",
+                        attempt_num,
                     )
                     final_content = current_content
                     final_violations = current_violations
@@ -1380,7 +1397,9 @@ def main() -> None:
                     break  # Exit loop, valid structure found
                 else:
                     logger.warning(
-                        f"PDB generated in attempt {attempt_num} has {len(current_violations)} violations. Retrying..."
+                        "PDB generated in attempt %s has %s violations. Retrying...",
+                        attempt_num,
+                        len(current_violations),
                     )
                     if logger.isEnabledFor(logging.DEBUG):
                         logger.debug("--- PDB Validation Report for failed attempt ---")
@@ -1394,11 +1413,16 @@ def main() -> None:
                     final_violations = current_violations
                     final_warnings = current_warnings
                     logger.info(
-                        f"Attempt {attempt_num} yielded {len(current_violations)} violations (new minimum)."
+                        "Attempt %s yielded %s violations (new minimum).",
+                        attempt_num,
+                        len(current_violations),
                     )
                 else:
                     logger.info(
-                        f"Attempt {attempt_num} yielded {len(current_violations)} violations. Current minimum is {min_violations_count}."
+                        "Attempt %s yielded %s violations. Current minimum is %s.",
+                        attempt_num,
+                        len(current_violations),
+                        min_violations_count,
                     )
             else:  # No guarantee-valid or best-of-N, just take the first one
                 final_content = current_content
@@ -1407,7 +1431,7 @@ def main() -> None:
                 break
 
         except (ValueError, TypeError, RuntimeError, Exception) as e:
-            logger.error(f"Error processing sequence during generation: {e}")
+            logger.error("Error processing sequence during generation: %s", e)
             sys.exit(1)
 
     # Parse structure definitions for highlighting in Viewer
@@ -1447,11 +1471,12 @@ def main() -> None:
                                 }
                             )
         except Exception as e:
-            logger.warning(f"Could not parse structure for highlighting: {e}")
+            logger.warning("Could not parse structure for highlighting: %s", e)
 
     if final_content is None:
         logger.error(
-            f"Failed to generate a suitable PDB file after {generation_attempts} attempts."
+            "Failed to generate a suitable PDB file after %s attempts.",
+            generation_attempts,
         )
         sys.exit(1)
         return
@@ -1472,7 +1497,7 @@ def main() -> None:
         # Apply refinement if requested (Currently PDB-only)
         if args.refine_clashes > 0:
             args.validate = True  # Refinement implies validation
-            logger.info(f"Starting steric clash refinement for {args.refine_clashes} iterations.")
+            logger.info("Starting steric clash refinement for %s iterations.", args.refine_clashes)
 
             current_refined_atomic_content = final_pdb_atomic_content
             current_refined_violations = final_violations
@@ -1480,7 +1505,10 @@ def main() -> None:
 
             for refine_iter in range(args.refine_clashes):
                 logger.info(
-                    f"Refinement iteration {refine_iter + 1}/{args.refine_clashes}. Violations: {len(current_refined_violations)}"
+                    "Refinement iteration %s/%s. Violations: %s",
+                    refine_iter + 1,
+                    args.refine_clashes,
+                    len(current_refined_violations),
                 )
                 if not current_refined_violations:
                     logger.info("No violations remain, stopping refinement early.")
@@ -1504,20 +1532,27 @@ def main() -> None:
                     new_violations = temp_validator.get_violations()
                 except Exception as e:
                     logger.debug(
-                        f"Validation crashed during refinement iteration {refine_iter + 1}: {e}"
+                        "Validation crashed during refinement iteration %s: %s",
+                        refine_iter + 1,
+                        e,
                     )
                     new_violations = current_refined_violations
 
                 if len(new_violations) < len(current_refined_violations):
                     logger.info(
-                        f"Refinement iteration {refine_iter + 1}: Reduced violations from {len(current_refined_violations)} to {len(new_violations)}."
+                        "Refinement iteration %s: Reduced violations from %s to %s.",
+                        refine_iter + 1,
+                        len(current_refined_violations),
+                        len(new_violations),
                     )
                     # Update atomic content
                     current_refined_atomic_content = temp_validator.get_pdb_content()
                     current_refined_violations = new_violations
                 else:
                     logger.info(
-                        f"Refinement iteration {refine_iter + 1}: No further reduction in violations ({len(new_violations)}). Stopping refinement."
+                        "Refinement iteration %s: No further reduction in violations (%s). Stopping refinement.",
+                        refine_iter + 1,
+                        len(new_violations),
                     )
                     break
 
@@ -1525,11 +1560,14 @@ def main() -> None:
             final_violations = current_refined_violations
             if initial_violations_count > len(final_violations):
                 logger.info(
-                    f"Refinement process completed. Reduced total violations from {initial_violations_count} to {len(final_violations)}."
+                    "Refinement process completed. Reduced total violations from %s to %s.",
+                    initial_violations_count,
+                    len(final_violations),
                 )
             elif initial_violations_count == len(final_violations):
                 logger.info(
-                    f"Refinement process completed. No change in total violations ({len(final_violations)})."
+                    "Refinement process completed. No change in total violations (%s).",
+                    len(final_violations),
                 )
     else:
         # For non-PDB formats (e.g. CIF), we skip refinement for now
@@ -1596,7 +1634,9 @@ def main() -> None:
                 f.write(final_to_write)
 
             logger.info(
-                f"Successfully generated {args.format.upper()} file: {os.path.abspath(output_filename)}"
+                "Successfully generated %s file: %s",
+                args.format.upper(),
+                os.path.abspath(output_filename),
             )
 
             # We need the structure for subsequent analytical steps
@@ -1609,23 +1649,26 @@ def main() -> None:
             if args.scorecard or args.validate or final_violations:
                 if final_violations:
                     logger.warning(
-                        f"--- PDB Validation Report for {os.path.abspath(output_filename)} ---"
+                        "--- PDB Validation Report for %s ---",
+                        os.path.abspath(output_filename),
                     )
-                    logger.warning(f"Final PDB has {len(final_violations)} violations.")
+                    logger.warning("Final PDB has %s violations.", len(final_violations))
                     for violation in final_violations:
                         logger.warning(violation)
                     logger.warning("--- End Validation Report ---")
                 elif args.validate:
                     logger.info(
-                        f"No violations found in the final PDB for {os.path.abspath(output_filename)}."
+                        "No violations found in the final PDB for %s.",
+                        os.path.abspath(output_filename),
                     )
                 if final_warnings:
                     logger.info(
-                        f"Notes ({len(final_warnings)}; sequence heuristics and close contacts, "
-                        "not counted as violations):"
+                        "Notes (%s; sequence heuristics and close contacts, "
+                        "not counted as violations):",
+                        len(final_warnings),
                     )
                     for note in final_warnings:
-                        logger.info(f"  {note}")
+                        logger.info("  %s", note)
 
                 if args.scorecard:
                     logger.info("Generating Integrated Scientific Defense Scorecard...")
@@ -1733,9 +1776,9 @@ def main() -> None:
 
                     if not final_def:
                         v_count = report.get("violation_count", 0)
-                        logger.warning(f"Structure has {v_count} total violations.")
+                        logger.warning("Structure has %s total violations.", v_count)
                         for violation in report.get("detailed_violations", [])[:5]:
-                            logger.warning(f"  - {violation}")
+                            logger.warning("  - %s", violation)
 
             # Phase 7, 8, & 9 + 10: Synthetic NMR Data & Exports
             # We perform calculations first, so we can capture data (like restraints) for visualization if needed.
@@ -1820,7 +1863,7 @@ def main() -> None:
 
                     # RPF Validation if restraints provided
                     if args.restraints:
-                        logger.info(f"Performing RPF Validation against {args.restraints}...")
+                        logger.info("Performing RPF Validation against %s...", args.restraints)
                         try:
                             target_restraints = read_restraint_file(args.restraints)
                             rpf_scores = calculate_rpf_score(structure, target_restraints)
@@ -1833,7 +1876,7 @@ def main() -> None:
                             print("----------------------------------\n")
 
                         except Exception as e:
-                            logger.error(f"RPF Validation failed: {e}")
+                            logger.error("RPF Validation failed: %s", e)
 
                     # 1. NEF Generation (Phase 7)
                     if args.gen_nef:
@@ -1852,7 +1895,8 @@ def main() -> None:
 
                             write_nef_file(nef_filename, seq_str, restraints)
                             logger.info(
-                                f"NEF Restraints generated: {os.path.abspath(nef_filename)}"
+                                "NEF Restraints generated: %s",
+                                os.path.abspath(nef_filename),
                             )
 
                             if args.gen_pymol:
@@ -1863,7 +1907,8 @@ def main() -> None:
                                     os.path.basename(output_filename), restraints, pml_filename
                                 )
                                 logger.info(
-                                    f"PyMOL Visualization Script generated: {os.path.abspath(pml_filename)}"
+                                    "PyMOL Visualization Script generated: %s",
+                                    os.path.abspath(pml_filename),
                                 )
 
                     # 2. Relaxation Data (Phase 8)
@@ -1874,7 +1919,8 @@ def main() -> None:
                             )
                         else:
                             logger.info(
-                                f"Calculating synthetic relaxation rates ({args.field} MHz)..."
+                                "Calculating synthetic relaxation rates (%s MHz)...",
+                                args.field,
                             )
                             rates = calculate_relaxation_rates(
                                 structure, field_mhz=args.field, tau_m_ns=args.tumbling_time
@@ -1884,7 +1930,8 @@ def main() -> None:
                                 relax_filename, seq_str, rates, field_freq_mhz=args.field
                             )
                             logger.info(
-                                f"Relaxation data generated: {os.path.abspath(relax_filename)}"
+                                "Relaxation data generated: %s",
+                                os.path.abspath(relax_filename),
                             )
 
                     # 3. Chemical Shifts (Phase 9)
@@ -1909,12 +1956,13 @@ def main() -> None:
                             from .nef_io import write_nef_chemical_shifts
 
                             write_nef_chemical_shifts(shift_fn, seq_str, shifts)
-                            logger.info(f"Chemical shifts generated: {os.path.abspath(shift_fn)}")
+                            logger.info("Chemical shifts generated: %s", os.path.abspath(shift_fn))
 
                         # If shift restraints provided, calculate RMSD
                         if args.shift_restraints:
                             logger.info(
-                                f"Validating shifts against experimental data: {args.shift_restraints}"
+                                "Validating shifts against experimental data: %s",
+                                args.shift_restraints,
                             )
                             try:
                                 exp_shifts = read_shift_file(args.shift_restraints)
@@ -1949,7 +1997,7 @@ def main() -> None:
                                         )
                                     print("------------------------------------------\n")
                             except Exception as e:
-                                logger.error(f"Shift validation failed: {e}")
+                                logger.error("Shift validation failed: %s", e)
 
                     # 3.7 Circular Dichroism (Phase 9.7)
                     if args.gen_cd:
@@ -1978,11 +2026,12 @@ def main() -> None:
                         if cd_findings:
                             logger.info("--- Synthetic CD Validation Report ---")
                             for find_item in cd_findings:
-                                logger.info(f"  {find_item}")
+                                logger.info("  %s", find_item)
                             logger.info("--------------------------------------")
 
                         logger.info(
-                            f"Synthetic CD spectrum plot saved to: {os.path.abspath(cd_plot)}"
+                            "Synthetic CD spectrum plot saved to: %s",
+                            os.path.abspath(cd_plot),
                         )
 
                     # 4.5 J-Couplings (Phase 9.5)
@@ -2012,7 +2061,7 @@ def main() -> None:
                                 res = angle_data["residue"]
                                 jval = flat_couplings.get(rid, float("nan"))
                                 f.write(f"{rid},{res},{jval:.4f}\n")
-                        logger.info(f"Scalar couplings exported to: {os.path.abspath(cp_fn)}")
+                        logger.info("Scalar couplings exported to: %s", os.path.abspath(cp_fn))
 
                     # 3.6 RDC Output (Phase 9.6)
                     output_rdcs = getattr(args, "output_rdcs", None)
@@ -2044,12 +2093,13 @@ def main() -> None:
 
                         if output_rdcs:
                             export_rdcs(rdcs, output_rdcs, structure=structure)
-                            logger.info(f"RDC data exported to: {os.path.abspath(output_rdcs)}")
+                            logger.info("RDC data exported to: %s", os.path.abspath(output_rdcs))
 
                         # If RDC restraints provided, calculate Q-factor
                         if args.rdc_restraints:
                             logger.info(
-                                f"Validating RDCs against experimental data: {args.rdc_restraints}"
+                                "Validating RDCs against experimental data: %s",
+                                args.rdc_restraints,
                             )
                             try:
                                 exp_rdc_list = read_rdc_file(args.rdc_restraints)
@@ -2076,7 +2126,7 @@ def main() -> None:
                                     )
                                     print("=" * 40 + "\n")
                             except Exception as e:
-                                logger.error(f"RDC validation failed: {e}")
+                                logger.error("RDC validation failed: %s", e)
                     # 5. Feature Export (Phase 11)
                     if args.export_constraints or args.export_torsion:
                         logger.info("Exporting structural features...")
@@ -2097,7 +2147,8 @@ def main() -> None:
                             with open(args.export_constraints, "w") as f:
                                 f.write(constr_str)
                             logger.info(
-                                f"Constraints exported to: {os.path.abspath(args.export_constraints)}"
+                                "Constraints exported to: %s",
+                                os.path.abspath(args.export_constraints),
                             )
 
                         if args.export_torsion:
@@ -2108,13 +2159,16 @@ def main() -> None:
                                 angles, args.export_torsion, fmt=args.torsion_format
                             )
                             logger.info(
-                                f"Torsion angles exported to: {os.path.abspath(args.export_torsion)}"
+                                "Torsion angles exported to: %s",
+                                os.path.abspath(args.export_torsion),
                             )
 
                     # 6. MSA Generation (Phase 12)
                     if args.gen_msa:
                         logger.info(
-                            f"Generating Synthetic MSA (depth: {args.msa_depth}, temp: {args.evolution_temp})..."
+                            "Generating Synthetic MSA (depth: %s, temp: %s)...",
+                            args.msa_depth,
+                            args.evolution_temp,
                         )
                         # 1. Extract ground-truth contact map for constraints
                         cmap = compute_contact_map(
@@ -2144,7 +2198,7 @@ def main() -> None:
                             for idx, sq in enumerate(sequences):
                                 f.write(f">seq_{idx}\n{sq}\n")
 
-                        logger.info(f"Synthetic MSA generated: {os.path.abspath(msa_filename)}")
+                        logger.info("Synthetic MSA generated: %s", os.path.abspath(msa_filename))
 
                     # 7. Distogram Export (Phase 13)
                     if args.export_distogram:
@@ -2153,7 +2207,8 @@ def main() -> None:
                         matrix = calculate_distogram(structure)
                         export_distogram(matrix, args.export_distogram, fmt=args.distogram_format)
                         logger.info(
-                            f"Distogram exported to: {os.path.abspath(args.export_distogram)}"
+                            "Distogram exported to: %s",
+                            os.path.abspath(args.export_distogram),
                         )
 
             # 8. Docking Post-Processing (PQR generation)
@@ -2188,7 +2243,8 @@ def main() -> None:
                     success = prep.write_pqr(pdb_for_prep, pqr_file)
                     if success:
                         logger.info(
-                            f"Docking preparation complete. PQR file: {os.path.abspath(pqr_file)}"
+                            "Docking preparation complete. PQR file: %s",
+                            os.path.abspath(pqr_file),
                         )
                     else:
                         logger.error("Docking preparation failed.")
@@ -2198,7 +2254,7 @@ def main() -> None:
                         os.remove(temp_pdb)
 
                 except Exception as e:
-                    logger.error(f"Failed to generate PQR: {e}")
+                    logger.error("Failed to generate PQR: %s", e)
 
             # Open 3D viewer if requested (MOVED AFTER NMR calc to access generated_restraints)
             if args.visualize:
@@ -2219,7 +2275,7 @@ def main() -> None:
                             show_hbonds=True,
                         )
                     except Exception as e:
-                        logger.error(f"Failed to open 3D viewer: {e}")
+                        logger.error("Failed to open 3D viewer: %s", e)
 
         except Exception as e:
             logger.error("An unexpected error occurred during file writing: %s", e)

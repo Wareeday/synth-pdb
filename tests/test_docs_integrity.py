@@ -307,7 +307,6 @@ class TestDocumentationIntegrity(unittest.TestCase):
             "EDUCATIONAL NOTE - Rotamers for Non-Branched Residues:",
             "EDUCATIONAL NOTE - Aromatic Residues (PHE, TYR, TRP):",
             "EDUCATIONAL NOTE - Electrostatics vs Sterics:",
-            "EDUCATIONAL NOTE - Why Stricter Standards?",
         ]
         self._check_file_contains(self.data_path, required_notes)
 

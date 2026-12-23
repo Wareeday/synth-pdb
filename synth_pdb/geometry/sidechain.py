@@ -162,7 +162,8 @@ def reconstruct_sidechain(
         c_idx = np.where(mask & (peptide.atom_name == "C"))[0][0]
     except IndexError:
         logger.warning(
-            f"Residue {res_id} missing backbone atoms (N, CA, C). Cannot reconstruct sidechain."
+            "Residue %s missing backbone atoms (N, CA, C). Cannot reconstruct sidechain.",
+            res_id,
         )
         return
 
@@ -173,7 +174,7 @@ def reconstruct_sidechain(
     try:
         ref_res_template = struc_info.residue(res_name).copy()  # type: ignore
     except KeyError:
-        logger.warning(f"Unknown residue {res_name}, cannot reconstruct.")
+        logger.warning("Unknown residue %s, cannot reconstruct.", res_name)
         return
 
     if "chi1" not in rotamer:

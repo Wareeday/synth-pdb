@@ -36,7 +36,7 @@ synth-pdb/
 │   ├── generator.py         # PDB structure generation (NeRF, rotamers, PTMs, D-AAs)
 │   ├── validator.py         # Validation checks & get_quality_report()
 │   ├── physics.py           # OpenMM energy minimization, MD, simulate_trajectory()
-│   ├── data.py              # Constants, rotamer library, Ramachandran polygons
+│   ├── data.py              # Constants, rotamer library, Ramachandran preferences
 │   ├── nmr.py               # RPF scores, NOE compatibility shims (delegates to synth-nmr)
 │   ├── rdc.py               # Residual Dipolar Coupling (Saupe-matrix formalism)
 │   ├── msa.py               # MCMC Potts-model MSA co-evolution generator

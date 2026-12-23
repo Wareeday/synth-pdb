@@ -76,11 +76,11 @@ def kabsch_superposition(
     """
     # Validate input
     if P.shape != Q.shape:
-        logger.error(f"Shape mismatch: P.shape={P.shape}, Q.shape={Q.shape}")
+        logger.error("Shape mismatch: P.shape=%s, Q.shape=%s", P.shape, Q.shape)
         raise ValueError(f"Coordinate arrays must have same shape. Got P: {P.shape}, Q: {Q.shape}")
 
     if len(P.shape) != 2 or P.shape[1] != 3:
-        logger.error(f"Invalid shape: {P.shape}")
+        logger.error("Invalid shape: %s", P.shape)
         raise ValueError(f"Coordinates must be Nx3 arrays. Got shape: {P.shape}")
 
     # Step 1: Center both structures
@@ -105,7 +105,7 @@ def kabsch_superposition(
     try:
         U, S, Vt = np.linalg.svd(H)  # noqa: N806
     except np.linalg.LinAlgError as e:
-        logger.error(f"kabsch_superposition: SVD failed to converge: {e}")
+        logger.error("kabsch_superposition: SVD failed to converge: %s", e)
         return np.eye(3), np.zeros(3)
 
     # Step 4: Compute rotation matrix

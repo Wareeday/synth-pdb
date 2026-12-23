@@ -15,7 +15,7 @@ class DockingPrep:
         try:
             self.forcefield = app.ForceField(self.forcefield_name, "amber14/tip3pfb.xml")
         except Exception as e:
-            logger.error(f"Failed to load forcefield '{forcefield_name}': {e}")
+            logger.error("Failed to load forcefield '%s': %s", forcefield_name, e)
             raise
 
     def write_pqr(self, input_pdb: str, output_pqr: str) -> bool:
@@ -181,9 +181,9 @@ class DockingPrep:
                             )
                             f.write(line)
 
-            logger.info(f"Successfully wrote PQR to {output_pqr}")
+            logger.info("Successfully wrote PQR to %s", output_pqr)
             return True
 
         except Exception as e:
-            logger.error(f"PQR generation failed: {e}")
+            logger.error("PQR generation failed: %s", e)
             return False

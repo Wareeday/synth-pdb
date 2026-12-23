@@ -57,7 +57,7 @@ def view_structure_in_browser(
 
     """
     try:
-        logger.info(f"Opening 3D viewer for {filename}")
+        logger.info("Opening 3D viewer for %s", filename)
 
         # Generate HTML with embedded 3Dmol.js viewer
         html = _create_3dmol_html(
@@ -74,10 +74,10 @@ def view_structure_in_browser(
         # Open in default browser
         webbrowser.open(f"file://{temp_path}")
 
-        logger.info(f"3D viewer opened in browser: {temp_path}")
+        logger.info("3D viewer opened in browser: %s", temp_path)
 
     except Exception as e:
-        logger.error(f"Failed to open 3D viewer: {e}")
+        logger.error("Failed to open 3D viewer: %s", e)
         raise
 
 
@@ -484,14 +484,11 @@ def _create_3dmol_html(
             font-size: 13px;
             border-top: 1px solid #e0e0e0;
         }}
-        .emoji {{
-            font-size: 16px;
-        }}
     </style>
 </head>
 <body>
     <div id="header">
-        <h1>[DNA] synth-pdb 3D Molecular Viewer</h1>
+        <h1>synth-pdb 3D Molecular Viewer</h1>
         <p>{filename}</p>
     </div>
 
@@ -514,29 +511,29 @@ def _create_3dmol_html(
 
         <div class="control-group">
             <label>Options:</label>
-            <button id="btn-ghost" onclick="toggleGhost()">[GHOST] Ghost Mode</button>
-            <button id="btn-restraints" onclick="toggleRestraints()">[RESTRAINTS] Restraints</button>
+            <button id="btn-ghost" onclick="toggleGhost()">Ghost Mode</button>
+            <button id="btn-restraints" onclick="toggleRestraints()">Restraints</button>
         </div>
 
         <div class="control-group">
-            <button onclick="resetView()">[RESET] Reset View</button>
-            <button onclick="toggleSpin()">[RESET] Toggle Spin</button>
+            <button onclick="resetView()">Reset View</button>
+            <button onclick="toggleSpin()">Toggle Spin</button>
         </div>
     </div>
 
     <div id="viewer">
         <div id="loading-msg" style="color: #6b7280; font-style: italic;">
-            [INIT] Initializing 3D Engine...
+            Loading the 3D viewer...
         </div>
         <div id="error-overlay">
-            <h3 style="margin-top:0">[WARN] Viewer Error</h3>
+            <h3 style="margin-top:0">Viewer error</h3>
             <p id="error-text">Unexpected error</p>
             <p style="font-size: 12px; margin-bottom:0">Check your internet connection or try a different browser.</p>
         </div>
     </div>
 
     <div id="instructions">
-        <span class="emoji">[MOUSE]</span> Left-click + drag to rotate | Scroll to zoom | Right-click + drag to pan
+        Left-click + drag to rotate | Scroll to zoom | Right-click + drag to pan
     </div>
 
     <script>
@@ -792,7 +789,7 @@ def _find_ssbonds(pdb_content: str) -> list:
                     continue
         return ssbonds
     except Exception as e:
-        logger.warning(f"Could not parse SSBOND records: {e}")
+        logger.warning("Could not parse SSBOND records: %s", e)
         return []
 
 
@@ -890,7 +887,7 @@ def _find_hbonds(pdb_content: str) -> list:
         return hbonds
 
     except Exception as e:
-        logger.warning(f"Could not calculate H-bonds: {e}\n{traceback.format_exc()}")
+        logger.warning("Could not calculate H-bonds: %s\n%s", e, traceback.format_exc())
         return []
 
 
@@ -918,5 +915,5 @@ def _find_conects(pdb_content: str) -> list:
                     continue
         return conects
     except Exception as e:
-        logger.warning(f"Could not parse CONECT records: {e}")
+        logger.warning("Could not parse CONECT records: %s", e)
         return []

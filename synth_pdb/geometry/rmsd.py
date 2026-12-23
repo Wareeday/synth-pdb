@@ -42,11 +42,11 @@ def calculate_rmsd(P: npt.NDArray[np.float64], Q: npt.NDArray[np.float64]) -> fl
         0.0
     """
     if P.shape != Q.shape:
-        logger.error(f"Shape mismatch: P.shape={P.shape}, Q.shape={Q.shape}")
+        logger.error("Shape mismatch: P.shape=%s, Q.shape=%s", P.shape, Q.shape)
         raise ValueError(f"Coordinate arrays must have same shape. Got P: {P.shape}, Q: {Q.shape}")
 
     if len(P.shape) != 2 or P.shape[1] != 3:
-        logger.error(f"Invalid shape: {P.shape}")
+        logger.error("Invalid shape: %s", P.shape)
         raise ValueError(f"Coordinates must be Nx3 arrays. Got shape: {P.shape}")
 
     if P.shape[0] == 0:

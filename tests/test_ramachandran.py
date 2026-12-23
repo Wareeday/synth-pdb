@@ -283,11 +283,17 @@ class TestRamachandranDistributions:
     def test_beta_sheet_conformation_uses_correct_angles(self):
         """Test that beta sheet conformation uses correct phi/psi angles.
 
-        SKIPPED (WIP):
-        Same issue as alpha helix test - geometric construction limitation.
-        Input angles are correct (-135, +135) but measured output differs.
+        The sequence is fixed, and has no proline or histidine, because the
+        test averages phi over the chain:
+        - Proline's ring holds its phi near -65 deg whatever the requested
+          conformation, so a random sequence with a run of prolines pulled
+          the mean out of range (seed 91 of length 10 gave PRO-PRO-PRO-PRO
+          and a mean phi of -107 deg) while every other residue sat at -135.
+        - Biotite does not treat HID/HIE/HIP as amino acids, so a histidine
+          drops its own phi and the next residue's from the measurement.
+        Valine and threonine are both strong beta-strand formers.
         """
-        pdb_content = generate_pdb_content(length=10, conformation="beta")
+        pdb_content = generate_pdb_content(sequence_str="VTVTVTVTVT", conformation="beta", seed=1)
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".pdb", delete=False) as f:
             f.write(pdb_content)

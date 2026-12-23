@@ -97,7 +97,7 @@ def interpolate_structures(
         # Write PDB
         out_name = f"{output_prefix}_{step}.pdb"
         _write_simple_pdb(coords, res_names, out_name)
-        logger.info(f"Wrote frame {step}: {out_name}")
+        logger.info("Wrote frame %s: %s", step, out_name)
 
 
 def _reconstruct_backbone(phi: np.ndarray, psi: np.ndarray, omega: np.ndarray) -> np.ndarray:

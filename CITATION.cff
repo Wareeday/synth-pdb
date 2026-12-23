@@ -4,8 +4,8 @@ authors:
 - family-names: "Elkins"
   given-names: "George"
 title: "synth-pdb: Reproducible Synthetic Protein Structures and Simulated Experimental Data"
-version: 2.5.0
-date-released: "2026-12-13"
+version: 2.6.0
+date-released: "2026-12-22"
 doi: 10.5281/zenodo.18357242
 abstract: "A Python library and command-line tool that generates reproducible synthetic protein structures, plus matching simulated NMR, SAXS and cryo-EM data, for testing software, teaching structural biology and building controlled machine-learning benchmarks. Structures are built from ideal geometry with per-region secondary-structure control, Ramachandran-based sampling and rotamer side chains, and are checked by a built-in geometric validator. Generated PDB files record the version and command that produced them."
 url: "https://elkins-lab.github.io/synth-pdb/"

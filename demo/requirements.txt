@@ -1,6 +1,6 @@
 # Dependencies of the web demo (demo/streamlit_app.py).
 # Streamlit Community Cloud and Hugging Face Spaces install this file.
 synth-pdb>=2.4.0
-streamlit>=1.30.0
+streamlit>=1.40.0  # segmented_control
 # Optional: enables energy minimization and cyclic peptides in the demo.
 openmm>=8.1.0,!=8.5.0,!=8.5.1

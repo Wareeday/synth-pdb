@@ -739,7 +739,7 @@ def read_restraint_file(file_path: str) -> list[dict[str, Any]]:
         # Log the success for educational transparency.
         # This helps researchers verify that their files were read correctly.
         # We report the total count of restraints successfully ingested.
-        logger.info(f"Successfully parsed {len(restraints)} restraints from {file_path}.")
+        logger.info("Successfully parsed %s restraints from %s.", len(restraints), file_path)
         return restraints
 
     except Exception as e:

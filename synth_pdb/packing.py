@@ -84,7 +84,7 @@ class SideChainPacker:
 
         """
         # Log the start of the optimization process.
-        logger.info(f"Starting side-chain packing optimization ({self.steps} steps)...")
+        logger.info("Starting side-chain packing optimization (%s steps)...", self.steps)
 
         # -- LOCAL DETERMINISM --------------------------------------------------
         # We use a localized random generator to ensure that results are
@@ -132,7 +132,7 @@ class SideChainPacker:
         best_coords = peptide.coord.copy()
 
         # Log the initial score for debugging and scientific audit trails.
-        logger.info(f"Initial Clash Score: {current_score:.4f}")
+        logger.info("Initial Clash Score: %.4f", current_score)
 
         # Keep track of how many moves were actually accepted.
         accepted_moves = 0
@@ -177,7 +177,7 @@ class SideChainPacker:
             except Exception as e:
                 # If geometry construction fails (rare), we skip this step.
                 # This could happen if backbone geometry is severely distorted.
-                logger.warning(f"Failed to apply rotamer: {e}")
+                logger.warning("Failed to apply rotamer: %s", e)
                 continue
 
             # STEP E: Assessment
@@ -226,8 +226,9 @@ class SideChainPacker:
 
         # Log final results for scientific audit.
         logger.info(
-            f"Optimization complete. Final Best Score: {best_score:.4f} "
-            f"(Moves accepted: {accepted_moves})"
+            "Optimization complete. Final Best Score: %.4f (Moves accepted: %s)",
+            best_score,
+            accepted_moves,
         )
         return peptide
 

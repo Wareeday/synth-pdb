@@ -335,7 +335,7 @@ def _get_random_sequence(
     try:
         length_int = int(length)
     except (TypeError, ValueError):
-        logger.warning(f"Invalid sequence length: {length}. Returning empty list.")
+        logger.warning("Invalid sequence length: %s. Returning empty list.", length)
         return []
 
     if length_int <= 0:
@@ -606,7 +606,9 @@ def _detect_disulfide_bonds(peptide: struc.AtomArray) -> list:
     for _distance, res_id1, res_id2 in candidates:
         if res_id1 in bonded or res_id2 in bonded:
             logger.debug(
-                f"Skipping disulfide {res_id1}-{res_id2}: a closer partner is already bonded"
+                "Skipping disulfide %s-%s: a closer partner is already bonded",
+                res_id1,
+                res_id2,
             )
             continue
         bonded.update((res_id1, res_id2))
@@ -1697,7 +1699,7 @@ def _build_peptide_chains(
                         _RESIDUE_TEMPLATE_CACHE[template_res_name] = fresh_template
                         ref_res_template = fresh_template.copy()
                     except KeyError:
-                        logger.warning(f"Residue {res_name} not found in Biotite info, skipping.")
+                        logger.warning("Residue %s not found in Biotite info, skipping.", res_name)
                         continue
 
                 # Remove terminal atoms
@@ -1839,7 +1841,7 @@ def _build_peptide_chains(
         # Only do this if the chain itself is large enough to risk overflow.
         if current_chain_array.array_length() > 0:
             if np.any(np.abs(current_chain_array.coord) > 500.0):
-                logger.info(f"Chain {chain_id} coordinates approach PDB limits. Centering.")
+                logger.info("Chain %s coordinates approach PDB limits. Centering.", chain_id)
                 chain_centroid = np.mean(current_chain_array.coord, axis=0)
                 current_chain_array.coord -= chain_centroid
 
@@ -2051,8 +2053,8 @@ def _do_energy_minimization(
 
             if equilibrate:
                 logger.info(
-                    f"Running MD Equilibration ({equilibrate_steps} steps). "
-                    "This includes minimization."
+                    "Running MD Equilibration (%s steps). This includes minimization.",
+                    equilibrate_steps,
                 )
                 success = minimizer.equilibrate(
                     input_path,
@@ -2163,7 +2165,7 @@ def _do_energy_minimization(
                     atomic_and_ter_content = "\n".join(patched_lines) + "\n"
 
             except Exception as ptm_err:
-                logger.warning(f"Failed to restore non-standard names: {ptm_err}")
+                logger.warning("Failed to restore non-standard names: %s", ptm_err)
 
             return atomic_and_ter_content, peptide, True
 
@@ -2173,7 +2175,7 @@ def _do_energy_minimization(
         # that still carries SSBOND records for the pair.
         raise
     except Exception as e:
-        logger.error(f"Error during minimization workflow: {e}")
+        logger.error("Error during minimization workflow: %s", e)
         return None, peptide, False
 
 
@@ -2679,7 +2681,7 @@ def generate_pdb_content(
         )
 
     if seed is not None and str(seed) != "<no value>":
-        logger.info(f"Setting random seed to {seed} for reproducibility.")
+        logger.info("Setting random seed to %s for reproducibility.", seed)
         random.seed(seed)
         np.random.seed(seed)
 
@@ -2986,7 +2988,7 @@ class PeptideResult:
 
             # Defensive check for empty or invalid content
             if not content_str or ("ATOM" not in content_str and "HETATM" not in content_str):
-                logger.error(f"PeptideResult ({self.format}) contains no atomic data.")
+                logger.error("PeptideResult (%s) contains no atomic data.", self.format)
                 self._structure = struc.AtomArray(0)
                 return self._structure
 

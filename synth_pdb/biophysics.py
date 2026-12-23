@@ -21,6 +21,7 @@ from typing import Any
 import biotite.structure as struc
 import numpy as np
 
+from ._logging import DefaultFormat
 from .data import (
     ANGLE_C_N_CA,
     ANGLE_CA_C_N,
@@ -46,7 +47,7 @@ def apply_ph_titration(
         Modified atom array with updated residue names (HIS -> HIE/HID/HIP).
 
     """
-    logger.info(f"Applying pH Titration (pH={ph})...")
+    logger.info("Applying pH Titration (pH=%s)...", DefaultFormat(ph))
 
     # Iterate residues
     # We need to scan usually.
@@ -62,7 +63,7 @@ def apply_ph_titration(
         if mask.any():
             count = len(set(structure.res_id[mask]))
             structure.res_name[mask] = "HIP"
-            logger.info(f"Protonated {count} Histidines to HIP (pH {ph} < 6.0)")
+            logger.info("Protonated %s Histidines to HIP (pH %s < 6.0)", count, DefaultFormat(ph))
 
     # 2. High/Physiological pH -> Neutral Tautomers (HIE/HID)
     else:
@@ -88,7 +89,9 @@ def apply_ph_titration(
 
         if his_res_ids:
             logger.info(
-                f" assigned tautomers (HIE/HID) to {len(his_res_ids)} Histidines (pH {ph} > 6.0)"
+                " assigned tautomers (HIE/HID) to %s Histidines (pH %s > 6.0)",
+                len(his_res_ids),
+                DefaultFormat(ph),
             )
 
     return structure
@@ -122,12 +125,23 @@ def cap_termini(structure: struc.AtomArray) -> struc.AtomArray:
     """
     logger.info("Adding terminal caps (ACE/NME)...")
 
+    chain_ids = list(dict.fromkeys(structure.chain_id.tolist()))
+    if len(chain_ids) > 1:
+        capped_chains = [
+            cap_termini(structure[structure.chain_id == chain_id]) for chain_id in chain_ids
+        ]
+        result = capped_chains[0]
+        for chain in capped_chains[1:]:
+            result = result + chain
+        return result
+
     # 1. Identify Termini
     # Filter for non-hetero atoms to ensure we cap the protein chain,
     # not an injected metal ion or other cofactor.
     protein_indices = np.where(~structure.hetero)[0]
     if len(protein_indices) == 0:
         return structure
+    chain_id = structure.chain_id[protein_indices[0]]
 
     protein_res_ids = sorted(set(structure.res_id[protein_indices]))
     n_term_id = protein_res_ids[0]
@@ -215,7 +229,7 @@ def cap_termini(structure: struc.AtomArray) -> struc.AtomArray:
             ),
         ]
         ace_structure = struc.array(ace_atoms)
-        ace_structure.chain_id[:] = "A"
+        ace_structure.chain_id[:] = chain_id
 
     except IndexError:
         logger.warning("Could not build ACE cap: Missing N/CA/C on N-terminus.")
@@ -283,7 +297,7 @@ def cap_termini(structure: struc.AtomArray) -> struc.AtomArray:
             ),
         ]
         nme_structure = struc.array(nme_atoms)
-        nme_structure.chain_id[:] = "A"
+        nme_structure.chain_id[:] = chain_id
 
     except IndexError:
         logger.warning("Could not build NME cap: Missing N/CA/C on C-terminus.")
@@ -336,7 +350,10 @@ def cap_termini(structure: struc.AtomArray) -> struc.AtomArray:
         )
         if c_term_mask.any():
             final_structure = final_structure[~c_term_mask]
-            logger.debug(f"Removed terminal atoms from residue {c_term_id} to accommodate NME cap.")
+            logger.debug(
+                "Removed terminal atoms from residue %s to accommodate NME cap.",
+                c_term_id,
+            )
 
         # Append to the global array
         final_structure = final_structure + nme_structure

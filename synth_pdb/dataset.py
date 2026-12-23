@@ -187,7 +187,9 @@ class DatasetGenerator:
         """
         if not result["success"]:
             logger.error(
-                f"Failed to generate {result.get('sample_id', 'unknown')}: {result.get('error')}"
+                "Failed to generate %s: %s",
+                result.get("sample_id", "unknown"),
+                result.get("error"),
             )
             return False
 
@@ -226,7 +228,9 @@ class DatasetGenerator:
                 self.max_workers = 1
 
         logger.info(
-            f"Starting bulk generation of {self.num_samples} samples using {self.max_workers} cores..."
+            "Starting bulk generation of %s samples using %s cores...",
+            self.num_samples,
+            self.max_workers,
         )
         self.prepare_directories()
 
@@ -280,7 +284,7 @@ class DatasetGenerator:
                         if self._write_result_to_manifest(writer, result):
                             completed_count += 1
                     except Exception as exc:
-                        logger.error(f"Generate task {task[0]} generated an exception: {exc}")
+                        logger.error("Generate task %s generated an exception: %s", task[0], exc)
             else:
                 try:
                     with concurrent.futures.ProcessPoolExecutor(
@@ -298,14 +302,18 @@ class DatasetGenerator:
                                 # Logging progress
                                 if completed_count % 100 == 0:
                                     logger.info(
-                                        f"Progress: {completed_count}/{self.num_samples} ({completed_count / self.num_samples * 100:.1f}%)"
+                                        "Progress: %s/%s (%.1f%%)",
+                                        completed_count,
+                                        self.num_samples,
+                                        completed_count / self.num_samples * 100,
                                     )
 
                             except Exception as exc:
-                                logger.error(f"Generate task generated an exception: {exc}")
+                                logger.error("Generate task generated an exception: %s", exc)
                 except (PermissionError, RuntimeError) as e:
                     logger.warning(
-                        f"Multiprocessing initialization failed ({e}). Falling back to sequential."
+                        "Multiprocessing initialization failed (%s). Falling back to sequential.",
+                        e,
                     )
                     # Re-run sequentially
                     for task in tasks:
@@ -314,10 +322,12 @@ class DatasetGenerator:
                             if self._write_result_to_manifest(writer, result):
                                 completed_count += 1
                         except Exception as exc:
-                            logger.error(f"Fallback generate task {task[0]} failed: {exc}")
+                            logger.error("Fallback generate task %s failed: %s", task[0], exc)
 
         logger.info(
-            f"Bulk generation complete. Generated {completed_count}/{self.num_samples} samples."
+            "Bulk generation complete. Generated %s/%s samples.",
+            completed_count,
+            self.num_samples,
         )
 
         # EDUCATIONAL NOTE - Manifest Determinism:
@@ -331,7 +341,7 @@ class DatasetGenerator:
             df.to_csv(manifest_path, index=False)
             logger.debug("Sorted dataset manifest for determinism.")
         except Exception as e:
-            logger.warning(f"Could not sort manifest: {e}")
+            logger.warning("Could not sort manifest: %s", e)
 
 
 def _generate_single_sample_npz_task(args: tuple) -> dict[str, Any]:
@@ -407,7 +417,7 @@ def _generate_single_sample_npz_task(args: tuple) -> dict[str, Any]:
             else:
                 # Should we log invalid? or just keep 0? Testing asserts sum=1.
                 # If we encounter UNK, it will fail test.
-                logger.warning(f"Unknown residue {res_name} in {sample_id}. Skipping one-hot.")
+                logger.warning("Unknown residue %s in %s. Skipping one-hot.", res_name, sample_id)
 
         # 3.2 Coordinates (length, 5, 3) -> N, CA, C, O, CB
         coords = np.zeros((length, 5, 3), dtype=np.float32)
@@ -451,7 +461,7 @@ def _generate_single_sample_npz_task(args: tuple) -> dict[str, Any]:
         }
 
     except Exception as e:
-        logger.error(f"Error in {sample_id}: {e}")
+        logger.error("Error in %s: %s", sample_id, e)
         return {"success": False, "sample_id": sample_id, "error": str(e)}
 
 

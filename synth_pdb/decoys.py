@@ -6,6 +6,7 @@ import biotite.structure as struc
 import biotite.structure.io.pdb as pdb
 import numpy as np
 
+from ._logging import DefaultFormat
 from .generator import generate_pdb_content
 from .geometry import calculate_rmsd, kabsch_superposition
 
@@ -121,7 +122,7 @@ class DecoyGenerator:
         attempts = 0
         max_attempts = n_decoys * 10  # Avoid infinite loop
 
-        logger.info(f"Generating {n_decoys} decoys for sequence length {len(sequence)}...")
+        logger.info("Generating %s decoys for sequence length %s...", n_decoys, len(sequence))
 
         while len(generated_decoys) < n_decoys and attempts < max_attempts:
             attempts += 1
@@ -208,17 +209,20 @@ class DecoyGenerator:
                         with open(filename, "w") as f:
                             f.write(pdb_content)
                         generated_decoys.append(filename)
-                        logger.info(f"Decoy {idx} accepted (RMSD={rmsd:.2f}A).")
+                        logger.info("Decoy %s accepted (RMSD=%.2fA).", idx, rmsd)
                     else:
                         logger.debug(
-                            f"Decoy rejected (RMSD={rmsd:.2f}A outside {rmsd_min}-{rmsd_max})."
+                            "Decoy rejected (RMSD=%.2fA outside %s-%s).",
+                            rmsd,
+                            DefaultFormat(rmsd_min),
+                            DefaultFormat(rmsd_max),
                         )
 
             except Exception as e:
-                logger.warning(f"Decoy generation failed attempt {attempts}: {e}")
+                logger.warning("Decoy generation failed attempt %s: %s", attempts, e)
                 continue
 
-        logger.info(f"Finished. Generated {len(generated_decoys)} decoys.")
+        logger.info("Finished. Generated %s decoys.", len(generated_decoys))
         return generated_decoys
 
     def _extract_backbone_dihedrals(

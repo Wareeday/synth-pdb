@@ -59,6 +59,7 @@ jobs:
         # correctly detect non-Colab environments without any mocking needed.
         jupyter nbconvert --to notebook --execute --output-dir=/tmp/nbout \
           --ExecutePreprocessor.timeout=900 \
+          examples/interactive_tutorials/coevolution_msa_factory.ipynb \
           examples/interactive_tutorials/folding_landscape.ipynb \
           examples/interactive_tutorials/gfp_molecular_forge.ipynb \
           examples/interactive_tutorials/latent_space_explorer.ipynb \

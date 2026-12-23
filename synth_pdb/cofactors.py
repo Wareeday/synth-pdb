@@ -137,7 +137,7 @@ def find_metal_binding_sites(
             break
 
     if sites:
-        logger.info(f"Found {len(sites)} potential metal binding sites.")
+        logger.info("Found %s potential metal binding sites.", len(sites))
     return sites
 
 
@@ -238,6 +238,6 @@ def add_metal_ion(structure: struc.AtomArray, site: dict) -> struc.AtomArray:
     ion.chain_id = np.array([structure.chain_id[0]])
     ion.hetero = np.array([True])  # type: ignore[assignment]
 
-    logger.info(f"Injected {ion_type} ion at coordinated site {centroid}.")
+    logger.info("Injected %s ion at coordinated site %s.", ion_type, centroid)
 
     return structure + ion

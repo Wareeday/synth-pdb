@@ -135,7 +135,7 @@ This project's validation logic is inspired by the foundational work of the **Ri
 
 *   **Ramachandran Validation (Top8000)**:
     Lovell, S. C., et al. (2003). "Structure validation by Calpha geometry: phi,psi and Cbeta deviation." *Proteins: Structure, Function, and Bioinformatics*, 50(3), 437–450.
-    > Used for: early Ramachandran validation concepts. (The quality filter's features still use simplified polygons; `PDBValidator` uses the Top8000 contours of Williams et al. 2018.)
+    > Used for: early Ramachandran validation concepts. (`PDBValidator` and the quality filter's Ramachandran features both use the Top8000 contours of Williams et al. 2018.)
 
 *   **MolProbity**:
     Chen, V. B., et al. (2010). "MolProbity: all-atom structure validation for macromolecular crystallography." *Acta Crystallographica Section D*, 66(1), 12–21.

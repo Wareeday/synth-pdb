@@ -4,38 +4,12 @@ import biotite.structure as struc
 import numpy as np
 
 from synth_pdb.quality.features import (
-    _analyze_ramachandran,
     extract_quality_features,
     get_feature_names,
 )
-from synth_pdb.validator import PDBValidator
 
 
 class TestQualityFeatures(unittest.TestCase):
-    def test_ramachandran_analysis_ideal(self):
-        phi = np.array([-60, -60, -60])
-        psi = np.array([-45, -45, -45])
-
-        # Validator instance (dummy)
-        validator = PDBValidator(pdb_content="HEADER")
-
-        favored, outliers = _analyze_ramachandran(phi, psi, validator)
-
-        # Ideally 3 favored (all of them)
-        self.assertEqual(favored, 3)
-        self.assertEqual(outliers, 0)
-
-    def test_ramachandran_analysis_outliers(self):
-        phi = np.array([0, 0, 0])
-        psi = np.array([0, 0, 0])
-
-        validator = PDBValidator(pdb_content="HEADER")
-
-        favored, outliers = _analyze_ramachandran(phi, psi, validator)
-
-        self.assertAlmostEqual(favored, 0.0)
-        self.assertTrue(outliers > 0.0)
-
     def test_extract_features_shape(self):
         # Create a dummy atom array
         atoms = struc.AtomArray(12)

@@ -3,7 +3,7 @@ import logging
 import numpy as np
 
 from synth_pdb.orientogram import compute_6d_orientations
-from synth_pdb.validator import RAMACHANDRAN_POLYGONS, PDBValidator
+from synth_pdb.validator import PDBValidator
 
 logger = logging.getLogger(__name__)
 
@@ -46,14 +46,10 @@ def extract_quality_features(pdb_content: str) -> np.ndarray:
         # Use PDBValidator for geometric violations; intercept counts, not strings.
         validator = PDBValidator(pdb_content)
 
-        # --- Ramachandran Analysis ---
-        # We compute this manually to obtain percentages; the validator only reports outliers.
-        phi, psi = _get_dihedrals(validator)
-        rama_favored, rama_outliers = _analyze_ramachandran(phi, psi, validator)
-        total_residues = len(phi)
-
-        rama_favored_pct = (rama_favored / total_residues * 100) if total_residues > 0 else 0
-        rama_outliers_pct = (rama_outliers / total_residues * 100) if total_residues > 0 else 0
+        # Use the same residue-specific contours and chain-break handling as validation.
+        rama = validator.get_ramachandran_statistics()
+        rama_favored_pct = rama["favored_pct"]
+        rama_outliers_pct = rama["outlier_pct"]
 
         # --- Steric Clashes ---
         # backbone_only=True reduces noise from sidechain generation artefacts.
@@ -116,87 +112,3 @@ def extract_quality_features(pdb_content: str) -> np.ndarray:
             exc_info=True,
         )
         raise
-
-
-def _get_dihedrals(validator: PDBValidator) -> tuple[list[float], list[float]]:
-    """Extracts Phi/Psi angles from the validator's parsed atoms."""
-    phi_list = []
-    psi_list = []
-
-    for _chain_id, residues_in_chain in validator.grouped_atoms.items():
-        sorted_res_numbers = sorted(residues_in_chain.keys())
-        for i, res_num in enumerate(sorted_res_numbers):
-            current_res_atoms = residues_in_chain[res_num]
-
-            # Phi
-            phi = None
-            if i > 0:
-                prev_res_num = sorted_res_numbers[i - 1]
-                prev_res_atoms = residues_in_chain.get(prev_res_num)
-                if prev_res_atoms:
-                    c_prev = prev_res_atoms.get("C")
-                    n_curr = current_res_atoms.get("N")
-                    ca_curr = current_res_atoms.get("CA")
-                    c_curr = current_res_atoms.get("C")
-                    if c_prev and n_curr and ca_curr and c_curr:
-                        p1 = c_prev["coords"]
-                        p2 = n_curr["coords"]
-                        p3 = ca_curr["coords"]
-                        p4 = c_curr["coords"]
-                        phi = validator._calculate_dihedral_angle(p1, p2, p3, p4)
-
-            # Psi
-            psi = None
-            if i < len(sorted_res_numbers) - 1:
-                next_res_num = sorted_res_numbers[i + 1]
-                next_res_atoms = residues_in_chain.get(next_res_num)
-                if next_res_atoms:
-                    n_curr = current_res_atoms.get("N")
-                    ca_curr = current_res_atoms.get("CA")
-                    c_curr = current_res_atoms.get("C")
-                    n_next = next_res_atoms.get("N")
-                    if n_curr and ca_curr and c_curr and n_next:
-                        p1 = n_curr["coords"]
-                        p2 = ca_curr["coords"]
-                        p3 = c_curr["coords"]
-                        p4 = n_next["coords"]
-                        psi = validator._calculate_dihedral_angle(p1, p2, p3, p4)
-
-            if phi is not None and psi is not None:
-                phi_list.append(phi)
-                psi_list.append(psi)
-
-    return phi_list, psi_list
-
-
-def _analyze_ramachandran(
-    phi_list: list[float], psi_list: list[float], validator: PDBValidator
-) -> tuple[int, int]:
-    """Counts favored and outlier residues."""
-    favored = 0
-    outliers = 0
-
-    # We use "General" polygons for everything to simplify feature extraction
-    # This keeps the model robust and noise-tolerant
-    polygons = RAMACHANDRAN_POLYGONS["General"]
-
-    for phi, psi in zip(phi_list, psi_list, strict=False):
-        is_favored = False
-        for poly in polygons["Favored"]:
-            if validator._is_point_in_polygon((phi, psi), poly):
-                is_favored = True
-                break
-
-        if is_favored:
-            favored += 1
-        else:
-            is_allowed = False
-            for poly in polygons["Allowed"]:
-                if validator._is_point_in_polygon((phi, psi), poly):
-                    is_allowed = True
-                    break
-
-            if not is_allowed:
-                outliers += 1
-
-    return favored, outliers

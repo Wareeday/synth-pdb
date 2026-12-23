@@ -43,6 +43,14 @@ jobs:
       run: mypy synth_pdb/
     - name: Lint with ruff
       run: ruff check synth_pdb/
+    - name: Check tutorial notebooks
+      # Static checks the notebook workflow cannot make by executing them: a
+      # py3Dmol viewer that is built but never shown, and outputs committed to
+      # the repository. Outputs are never committed (see issue #64): the docs
+      # build executes the notebooks in .github/rendered-notebooks.txt itself,
+      # so a stored output is stale or accidental. Warnings print but do not
+      # fail the job.
+      run: python scripts/check_notebook_usability.py
 
   # The web demo, installed the way Streamlit Community Cloud installs it:
   # demo/requirements.txt, then this checkout over the PyPI release.

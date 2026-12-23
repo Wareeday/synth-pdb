@@ -65,7 +65,10 @@ def find_gfp_chromophore_motif(structure: struc.AtomArray) -> dict | None:
             gly_res_id = res_ids[i + 2]
 
             logger.info(
-                f"Found potential GFP chromophore motif: SER({ser_res_id})-TYR({tyr_res_id})-GLY({gly_res_id})"
+                "Found potential GFP chromophore motif: SER(%s)-TYR(%s)-GLY(%s)",
+                ser_res_id,
+                tyr_res_id,
+                gly_res_id,
             )
             return {
                 "ser_res_id": ser_res_id,
@@ -117,6 +120,6 @@ def form_gfp_chromophore(structure: struc.AtomArray, motif: dict) -> struc.AtomA
     mask = np.isin(new_structure.res_id, [ser_id, tyr_id, gly_id])
     new_structure.res_name[mask] = "CRO"
 
-    logger.info(f"Successfully matured SYG motif (residues {ser_id}-{gly_id}) into CRO.")
+    logger.info("Successfully matured SYG motif (residues %s-%s) into CRO.", ser_id, gly_id)
 
     return new_structure

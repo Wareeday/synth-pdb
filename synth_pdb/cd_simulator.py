@@ -171,7 +171,7 @@ class CDSimulator:
 
         if save_path:
             plt.savefig(save_path)
-            logger.info(f"CD plot saved to {save_path}")
+            logger.info("CD plot saved to %s", save_path)
         else:
             plt.show()
 

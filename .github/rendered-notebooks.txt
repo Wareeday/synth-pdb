@@ -28,7 +28,13 @@
 #   examples/interactive_tutorials/protein_quality_assessment.ipynb
 #       Runs minimize_energy=True on a 53-residue protein; times out on
 #       shared CI CPUs.
-#   the other 26 examples/interactive_tutorials notebooks
+#   examples/interactive_tutorials/ph_titration_lab.ipynb
+#       Its main cell is an ipywidgets slider driving a 3D viewer, so a static
+#       page would show a control that does nothing. Its first cell also runs
+#       `pip install git+https://github.com/elkins-lab/synth-pdb.git`
+#       unconditionally, which in CI would replace the code under test with
+#       master. Kept code-only, with outputs stripped, until both are fixed.
+#   the remaining examples/interactive_tutorials notebooks
 #       Not executed by any CI job, so whether they still run is unknown.
 #       Add them to the test workflow first, then list them here.
 #
@@ -36,6 +42,7 @@
 # entries that mkdocs publishes are symlinks to these files, so executing
 # these in place is what the built site picks up.
 
+examples/interactive_tutorials/coevolution_msa_factory.ipynb
 examples/interactive_tutorials/folding_landscape.ipynb
 examples/interactive_tutorials/gfp_molecular_forge.ipynb
 examples/interactive_tutorials/latent_space_explorer.ipynb

@@ -108,7 +108,7 @@ class BMRBAPI:
                     if restraints:
                         return restraints
             except Exception as e:
-                logger.debug(f"Failed to fetch {cat} for {bmrb_id}: {e}")
+                logger.debug("Failed to fetch %s for %s: %s", cat, bmrb_id, e)
                 continue
 
         return []
@@ -158,7 +158,7 @@ class BMRBAPI:
                     continue
             return shifts
         except Exception as e:
-            logger.error(f"Failed to fetch shifts for BMRB {bmrb_id}: {e}")
+            logger.error("Failed to fetch shifts for BMRB %s: %s", bmrb_id, e)
             return {}
 
     @staticmethod
@@ -177,7 +177,7 @@ class BMRBAPI:
                     f.write(response.text)
                 return True
         except Exception as e:
-            logger.error(f"Failed to download PDB {pdb_id}: {e}")
+            logger.error("Failed to download PDB %s: %s", pdb_id, e)
         return False
 
 
@@ -224,7 +224,7 @@ class PDBValidationAPI:
             # (the old PDBe v1 endpoint returned a list of analysis entries).
             return [shim]
         except Exception as e:
-            logger.error(f"Failed to fetch PDBe summary for {pdb_id}: {e}")
+            logger.error("Failed to fetch PDBe summary for %s: %s", pdb_id, e)
             return []
 
     @staticmethod
@@ -237,5 +237,5 @@ class PDBValidationAPI:
             response.raise_for_status()
             return cast(dict[str, Any], response.json().get(pid, {}))
         except Exception as e:
-            logger.error(f"Failed to fetch PDBe outliers for {pdb_id}: {e}")
+            logger.error("Failed to fetch PDBe outliers for %s: %s", pdb_id, e)
             return {}

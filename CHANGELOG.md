@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-22
+
+### Upgrade notes
+- **Some seeded output changes.** The same seed and settings can give
+  different files from 2.5.0 in these cases:
+  - Batched peptide structures contain one additional atom (`OXT`) per chain,
+    in both backbone-only and full-atom modes. This also changes the atom
+    count of ensembles returned by `PeptideGenerator.generate_ensemble()`.
+  - A compact cluster of three or more cysteines yields fewer `SSBOND`
+    records, because each cysteine now forms at most one disulfide.
+  - Multi-chain structures generated with `cap_termini=True` get ACE and NME
+    caps on every chain, not just chain A.
+  - Distances and angles from `compute_6d_orientations` change for residues
+    without a C-beta, such as glycine.
+  - The bundled quality classifier was retrained, so quality scores can change
+    for the same structure.
+- **`synth_pdb.data.RAMACHANDRAN_POLYGONS` is gone.** Use
+  `PDBValidator.get_ramachandran_statistics()` to classify phi/psi against the
+  Top8000 contours.
+- **`validate_all()` now checks `SSBOND` records,** so `--guarantee-valid` and
+  `--best-of-N` can reject structures that 2.5.0 accepted.
+- The web demo and the `gui` extra now need Streamlit 1.40 or later.
+
 ### Added
 - **`PDBValidator.validate_disulfides()`** checks that `SSBOND` records describe
   disulfides a molecule could have. Cysteine's SG is divalent and one bond is
@@ -51,12 +74,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   minimization failed raises an error naming the pair instead of
   returning a structure with SSBOND records for a bond that never formed.
 
-### Upgrade notes
-- Batched peptide structures now contain one additional atom (`OXT`) per
-  chain, in both backbone-only and full-atom modes. This also changes the
-  atom count of ensembles returned by `PeptideGenerator.generate_ensemble()`.
+### Changed
+- **The web demo was redesigned.** Its 3D view embedded the notebook viewer, with a
+  banner, rows of buttons labelled `[GHOST]` and `[RESET]`, and a small molecule; on a
+  phone the result appeared below every input. Settings now sit in a sidebar, the
+  structure is built on page load and fills the page in a plain 3Dmol.js view with
+  style and colour controls, and validation, NMR data and the reproduce command are
+  tabs below it. The stress tests moved to the sidebar's **Start from** menu. The demo
+  and the `gui` extra now need Streamlit 1.40 or later.
+
+### Removed
+- **`synth_pdb.data.RAMACHANDRAN_POLYGONS`** and the private
+  `PDBValidator._is_point_in_polygon` helper. Nothing has used them since the
+  quality filter moved to the Top8000 contours (#53); use
+  `PDBValidator.get_ramachandran_statistics()` to classify phi/psi.
 
 ### Fixed
+- **Quality-filter Ramachandran features used the old polygons** (#53). The
+  validator has judged phi/psi against MolProbity's residue-specific Top8000
+  contours since 2.4.0, but `extract_quality_features` still tested every
+  residue against hand-drawn "General" polygons with no left-handed or bridge
+  region, so the classifier saw ordinary glycine and left-handed residues as
+  outliers. The features now come from `PDBValidator.get_ramachandran_statistics()`,
+  the same contours and chain-break handling validation uses. The bundled
+  classifier was retrained, so quality scores can change for the same
+  structure.
 - **29 Colab badges pointed at a branch that does not exist.** The badges
   embedded in the tutorial notebooks used `elkins/synth-pdb/blob/main`, and
   this repository has no `main` branch, so Colab had nothing to open. All 37
@@ -95,6 +137,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   per residue was assumed to be N, CA, C, CB, so for N, CA, C, O coordinates the
   carbonyl O was used as the C-beta. Atoms are now always selected by name, and
   a missing C-beta is rebuilt.
+- **`cap_termini=True` capped only the first chain of a multi-chain
+  structure** (#49). Chain A got the ACE cap, every other chain got none, and
+  the NME cap that belonged at the end of chain A was labelled chain A but
+  written after the last chain. Each chain is now capped on its own, and the
+  caps carry their chain's identifier instead of a hardcoded `A`. This also
+  makes `--minimize` work on capped multi-chain structures: OpenMM found no
+  template for the residue left before the misplaced NME, so minimization
+  failed and generation silently returned the unminimized structure.
+- **The `--visualize` viewer showed placeholder tags as text.** Its title and
+  buttons read `[DNA]`, `[GHOST]`, `[RESTRAINTS]` and `[RESET]` (the Toggle Spin
+  button was labelled `[RESET]` too), left over from replacing the source's emoji
+  with ASCII. The labels are now plain text.
 
 ## [2.5.0] - 2026-12-13
 

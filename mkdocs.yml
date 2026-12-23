@@ -91,7 +91,6 @@ nav:
       - Virtual CD Lab: tutorials/virtual_cd_lab.ipynb
       - RPF Validation: tutorials/nmr_validation_rpf.ipynb
       - Coevolution MSA Factory: tutorials/coevolution_msa_factory.ipynb
-      - Executed MSA Pipeline: tutorials/executed_msa.ipynb
       - NOE Network Explorer: tutorials/noe_network_explorer.ipynb
       - NMR Relaxation Fingerprint: tutorials/nmr_relaxation_fingerprint.ipynb
       - SAXS Shape Decoder: tutorials/saxs_shape_decoder.ipynb

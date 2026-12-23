@@ -330,7 +330,7 @@ def calculate_rdcs(structure: Any, da: float, r: float) -> dict[int, float]:
         if np.any(mask):
             # Debug logging allows researchers to trace the re-mapping process.
             # Essential for auditing spectroscopic predictions in modified chains.
-            logger.debug(f"Mapping {res_name} -> {parent_name} for RDC prediction.")
+            logger.debug("Mapping %s -> %s for RDC prediction.", res_name, parent_name)
             working_struc.res_name[mask] = parent_name
 
     # Dispatch to the core synth-nmr engine for vectorized RDC calculation.
@@ -516,7 +516,7 @@ def read_rdc_file(file_path: str) -> list[dict[str, Any]]:
         # Log total count to help users verify restraint coverage.
         # Visible at INFO level for validation tracking.
         # Counts allow for quick verification of the dataset size.
-        logger.info(f"Successfully parsed {len(rdcs)} RDC entries from {file_path}.")
+        logger.info("Successfully parsed %s RDC entries from %s.", len(rdcs), file_path)
         return rdcs
 
     except Exception as e:
@@ -584,7 +584,7 @@ def export_rdcs(rdc_data: dict[int, float], file_path: str, structure: Any = Non
                 # We use 6 decimal places to ensure no loss of precision during export.
                 # High precision is required for tensor fitting (SVD) algorithms.
                 f.write(f"{res_id},{res_name},{val:.6f}\n")
-        logger.info(f"Exported {len(rdc_data)} RDCs to {file_path}.")
+        logger.info("Exported %s RDCs to %s.", len(rdc_data), file_path)
     except Exception as e:
         # Wrap I/O errors in a more descriptive exception for better error reporting.
         # This helps distinguish between code logic errors and filesystem permission issues.

@@ -192,5 +192,5 @@ def resolve_sidechain_clashes(peptide: struc.AtomArray, rng: random.Random) -> i
         remaining = sum(clashes(key) for key in candidates)
 
     if remaining:
-        logger.debug(f"Side-chain clash repair left {remaining} overlapping atom pairs.")
+        logger.debug("Side-chain clash repair left %s overlapping atom pairs.", remaining)
     return remaining

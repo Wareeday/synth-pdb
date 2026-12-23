@@ -16,7 +16,7 @@ def generate_pymol_script(pdb_file: str, restraints: list[dict], output_pml: str
         output_pml: Output path for the PyMOL script.
 
     """
-    logger.info(f"Generating PyMOL script: {output_pml}")
+    logger.info("Generating PyMOL script: %s", output_pml)
 
     if not restraints:
         logger.warning("No restraints provided. Script will only load structure.")
@@ -50,7 +50,7 @@ def generate_pymol_script(pdb_file: str, restraints: list[dict], output_pml: str
         a2 = r.get("atom_2", r.get("atom_name_2"))
 
         if s1 is None or s2 is None:
-            logger.warning(f"Skipping restraint {idx}: Missing sequence number.")
+            logger.warning("Skipping restraint %s: Missing sequence number.", idx)
             continue
 
         sel1 = f"(chain {c1} and resi {s1} and name {a1})"
@@ -72,4 +72,4 @@ def generate_pymol_script(pdb_file: str, restraints: list[dict], output_pml: str
     with open(output_pml, "w") as f:
         f.write("\n".join(script))
 
-    logger.info(f"Generated PyMOL script with {len(restraints)} restraints.")
+    logger.info("Generated PyMOL script with %s restraints.", len(restraints))

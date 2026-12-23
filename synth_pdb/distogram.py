@@ -33,7 +33,7 @@ def calculate_distogram(structure: struc.AtomArray, method: str = "ca") -> np.nd
         np.ndarray: NxN matrix where M[i,j] is the distance in Angstroms between residue i and j.
 
     """
-    logger.info(f"Calculating {method.upper()} Distance Matrix (Distogram)...")
+    logger.info("Calculating %s Distance Matrix (Distogram)...", method.upper())
 
     # Filter atoms
     if method.lower() == "ca":
@@ -79,7 +79,7 @@ def export_distogram(matrix: np.ndarray, output_file: str, fmt: str = "json") ->
         fmt: Format 'json', 'csv', 'npz'.
 
     """
-    logger.info(f"Exporting Distogram to {output_file} ({fmt})...")
+    logger.info("Exporting Distogram to %s (%s)...", output_file, fmt)
 
     if fmt.lower() == "json":
         # Convert to list of lists for JSON

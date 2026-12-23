@@ -20,7 +20,6 @@ from .data import (
     NEGATIVE_AMINO_ACIDS,
     POLAR_UNCHARGED_AMINO_ACIDS,
     POSITIVE_AMINO_ACIDS,
-    RAMACHANDRAN_POLYGONS,
     SSBOND_ANNOTATION_MAX,
     SSBOND_BONDED_MAX,
     SSBOND_MIN_SEPARATION,
@@ -247,7 +246,7 @@ class PDBValidator:
                         }
                     )
                 except (ValueError, IndexError) as e:
-                    logger.warning(f"Could not parse PDB ATOM/HETATM line: {line.strip()} - {e}")
+                    logger.warning("Could not parse PDB ATOM/HETATM line: %s - %s", line.strip(), e)
         return parsed_atoms
 
     def get_atoms(self) -> list[dict[str, Any]]:
@@ -388,7 +387,7 @@ class PDBValidator:
             b_struc_raw = biotite_pdb.PDBFile.read(tmp_io)
             b_struc = b_struc_raw.get_structure(model=1)
         except Exception as e:
-            logger.error(f"SASA calculation failed to parse PDB: {e}")
+            logger.error("SASA calculation failed to parse PDB: %s", e)
             return {"SASA": {}, "mean_hydrophobic_sasa": 0.0, "burial_ratio": 0.0}
 
         # Calculate SASA for all atoms
@@ -482,7 +481,7 @@ class PDBValidator:
                 return float("inf")
             return float(energy)
         except Exception as e:
-            logger.error(f"Energy calculation failed: {e}")
+            logger.error("Energy calculation failed: %s", e)
             return float("inf")
 
     def get_geometric_z_scores(self) -> dict[str, float]:
@@ -933,29 +932,6 @@ class PDBValidator:
                                 f"by more than {tolerance}deg. Actual: {actual_angle:.2f}"
                             )
 
-    @staticmethod
-    def _is_point_in_polygon(
-        point: tuple[float, float], polygon: list[tuple[float, float]]
-    ) -> bool:
-        """Ray-casting algorithm to check if a point is inside a polygon.
-        Polygon is defined by a list of (x, y) tuples.
-        """
-        x, y = point
-        n = len(polygon)
-        inside = False
-        p1x, p1y = polygon[0]
-        for i in range(n + 1):
-            p2x, p2y = polygon[i % n]
-            if y > min(p1y, p2y):
-                if y <= max(p1y, p2y):
-                    if x <= max(p1x, p2x):
-                        if p1y != p2y:
-                            xinters = (y - p1y) * (p2x - p1x) / (p2y - p1y) + p1x
-                        if p1x == p2x or x <= xinters:
-                            inside = not inside
-            p1x, p1y = p2x, p2y
-        return inside
-
     def calculate_all_phi_psi(self) -> dict[int, tuple[float, float]]:
         """Calculates (Phi, Psi) pairs for all residues where both are defined.
 
@@ -1260,7 +1236,7 @@ class PDBValidator:
                         if a_idx < b_idx:
                             pairs.add((a_idx, b_idx))
         except Exception as e:
-            logger.warning(f"Bond perception failed, using backbone bonds only: {e}")
+            logger.warning("Bond perception failed, using backbone bonds only: %s", e)
             pairs = set()
 
         if not pairs:
@@ -1331,7 +1307,7 @@ class PDBValidator:
         - Van der Waals radius overlap check (Debug only).
         Excludes covalently bonded atoms from these checks.
         """
-        logger.info(f"Performing steric clash validation (backbone_only={backbone_only}).")
+        logger.info("Performing steric clash validation (backbone_only=%s).", backbone_only)
 
         if backbone_only:
             backbone_names = {"N", "CA", "C", "O", "OXT"}
@@ -1418,9 +1394,17 @@ class PDBValidator:
                 expected = (vdw1 + vdw2) * vdw_overlap_factor
                 if distance < expected:
                     logger.debug(
-                        f"Steric clash (VdW overlap): Atoms {atom1['atom_name']}-{atom1['residue_number']}-{atom1['chain_id']} "
-                        f"and {atom2['atom_name']}-{atom2['residue_number']}-{atom2['chain_id']} "
-                        f"overlap ({distance:.2f}A < {expected:.2f}A)."
+                        "Steric clash (VdW overlap): Atoms %s-%s-%s "
+                        "and %s-%s-%s "
+                        "overlap (%.2fA < %.2fA).",
+                        atom1["atom_name"],
+                        atom1["residue_number"],
+                        atom1["chain_id"],
+                        atom2["atom_name"],
+                        atom2["residue_number"],
+                        atom2["chain_id"],
+                        distance,
+                        expected,
                     )
 
         if not backbone_only:
@@ -1452,12 +1436,15 @@ class PDBValidator:
 
                     if p1_ca_prev and p2_c_prev and p3_n_curr and p4_ca_curr:
                         logger.debug(
-                            f"Omega dihedral calculation for Chain {chain_id}, Residue {prev_res_num}-{current_res_num}:"
+                            "Omega dihedral calculation for Chain %s, Residue %s-%s:",
+                            chain_id,
+                            prev_res_num,
+                            current_res_num,
                         )
-                        logger.debug(f"  P1 (CA(i-1)):{p1_ca_prev['coords']}")
-                        logger.debug(f"  P2 (C(i-1)): {p2_c_prev['coords']}")
-                        logger.debug(f"  P3 (N(i)):   {p3_n_curr['coords']}")
-                        logger.debug(f"  P4 (CA(i)):  {p4_ca_curr['coords']}")
+                        logger.debug("  P1 (CA(i-1)):%s", p1_ca_prev["coords"])
+                        logger.debug("  P2 (C(i-1)): %s", p2_c_prev["coords"])
+                        logger.debug("  P3 (N(i)):   %s", p3_n_curr["coords"])
+                        logger.debug("  P4 (CA(i)):  %s", p4_ca_curr["coords"])
 
                         omega_angle = self._calculate_dihedral_angle(
                             p1_ca_prev["coords"],  # P1 = CA(i-1)
@@ -1465,7 +1452,7 @@ class PDBValidator:
                             p3_n_curr["coords"],  # P3 = N(i)
                             p4_ca_curr["coords"],  # P4 = CA(i)
                         )
-                        logger.debug(f"  Calculated Omega Angle: {omega_angle:.2f}deg")
+                        logger.debug("  Calculated Omega Angle: %.2fdeg", omega_angle)
 
                         # Check for planarity (close to 180 or 0 degrees)
                         is_trans = abs(abs(omega_angle) - 180.0) < tolerance_deg
@@ -1480,7 +1467,12 @@ class PDBValidator:
                             )
                         else:
                             logger.debug(
-                                f"Peptide bond between {prev_res_num}-{p2_c_prev['residue_name']} and {current_res_num}-{p3_n_curr['residue_name']}: Omega={omega_angle:.2f}deg (planar)"
+                                "Peptide bond between %s-%s and %s-%s: Omega=%.2fdeg (planar)",
+                                prev_res_num,
+                                p2_c_prev["residue_name"],
+                                current_res_num,
+                                p3_n_curr["residue_name"],
+                                omega_angle,
                             )
 
     @staticmethod
@@ -1525,13 +1517,13 @@ class PDBValidator:
             if not line.startswith("SSBOND"):
                 continue
             if len(line) < 35:
-                logger.debug(f"Skipping truncated SSBOND record: {line!r}")
+                logger.debug("Skipping truncated SSBOND record: %r", line)
                 continue
             try:
                 first = (line[15].strip() or "A", int(line[17:21]))
                 second = (line[29].strip() or "A", int(line[31:35]))
             except ValueError:
-                logger.debug(f"Skipping SSBOND record with a non-numeric residue: {line!r}")
+                logger.debug("Skipping SSBOND record with a non-numeric residue: %r", line)
                 continue
             pairs.append((first, second))
         return pairs
@@ -2019,7 +2011,7 @@ class PDBValidator:
             modified_atoms[idx]["coords"] = coords[idx]
 
         if modified_indices:
-            logger.debug(f"Applied vectorized tweaks to {len(modified_indices)} atoms.")
+            logger.debug("Applied vectorized tweaks to %s atoms.", len(modified_indices))
 
         return modified_atoms
 
@@ -2133,8 +2125,11 @@ class PDBValidator:
                 # Skip if any required atoms are missing
                 if not (n_atom and ca_atom and c_atom and cb_atom):
                     logger.debug(
-                        f"Skipping chirality check for Chain {chain_id}, Residue {res_num} {res_name}: "
-                        f"Missing required atoms (N, CA, C, or CB)"
+                        "Skipping chirality check for Chain %s, Residue %s %s: "
+                        "Missing required atoms (N, CA, C, or CB)",
+                        chain_id,
+                        res_num,
+                        res_name,
                     )
                     continue
 
@@ -2188,8 +2183,12 @@ class PDBValidator:
                     )
                 else:
                     logger.debug(
-                        f"Chirality OK: Chain {chain_id}, Residue {res_num} {res_name} "
-                        f"improper dihedral = {improper:.1f}deg ({expected_desc})"
+                        "Chirality OK: Chain %s, Residue %s %s improper dihedral = %.1fdeg (%s)",
+                        chain_id,
+                        res_num,
+                        res_name,
+                        improper,
+                        expected_desc,
                     )
 
     def validate_distance_restraints(
@@ -2211,7 +2210,10 @@ class PDBValidator:
             restraints: List of restraint dicts (index_1, atom_name_1, index_2, atom_name_2, upper_limit).
             tolerance: Added buffer to the upper limit in Angstroms (default 0.5).
         """
-        logger.info(f"Performing NMR distance restraint validation ({len(restraints)} restraints).")
+        logger.info(
+            "Performing NMR distance restraint validation (%s restraints).",
+            len(restraints),
+        )
 
         # Map ambiguous NMR names to PDB-standard atoms
         pseudo_map = {
@@ -2266,7 +2268,11 @@ class PDBValidator:
 
             if not coords1 or not coords2:
                 logger.debug(
-                    f"Restraint {res1_id}:{atom1_name}-{res2_id}:{atom2_name} skipped (atoms missing)."
+                    "Restraint %s:%s-%s:%s skipped (atoms missing).",
+                    res1_id,
+                    atom1_name,
+                    res2_id,
+                    atom2_name,
                 )
                 continue
 
@@ -2319,7 +2325,7 @@ class PDBValidator:
             logger.debug("Interface metrics skipped: structure has only one chain.")
             return {}
 
-        logger.info(f"Performing interface analytics for {len(chain_ids)} chains.")
+        logger.info("Performing interface analytics for %s chains.", len(chain_ids))
 
         import io
 

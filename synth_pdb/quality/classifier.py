@@ -43,7 +43,7 @@ class ProteinQualityClassifier:
             if os.path.exists(default_path):
                 self.load_model(default_path)
             else:
-                logger.warning(f"No model found at {default_path}. Classifier is not initialized.")
+                logger.warning("No model found at %s. Classifier is not initialized.", default_path)
 
     def load_model(self, path: str) -> None:
         """Load a model.
@@ -56,17 +56,20 @@ class ProteinQualityClassifier:
             try:
                 self.model = TreeEnsemble.load(path)
             except Exception as e:
-                logger.error(f"Failed to load quality classifier model: {e}")
+                logger.error("Failed to load quality classifier model: %s", e)
                 self.model = None
                 return
             if self.model.feature_names != self.feature_names:
                 logger.error(
-                    f"Quality classifier model at {path} expects features "
-                    f"{self.model.feature_names}, but this synth-pdb extracts {self.feature_names}."
+                    "Quality classifier model at %s expects features "
+                    "%s, but this synth-pdb extracts %s.",
+                    path,
+                    self.model.feature_names,
+                    self.feature_names,
                 )
                 self.model = None
                 return
-            logger.info(f"Loaded quality classifier model from {path}")
+            logger.info("Loaded quality classifier model from %s", path)
             return
 
         try:
@@ -80,9 +83,9 @@ class ProteinQualityClassifier:
 
         try:
             self.model = joblib.load(path)
-            logger.info(f"Loaded quality classifier model from {path}")
+            logger.info("Loaded quality classifier model from %s", path)
         except Exception as e:
-            logger.error(f"Failed to load quality classifier model: {e}")
+            logger.error("Failed to load quality classifier model: %s", e)
             self.model = None
 
     def predict(self, pdb_content: str) -> tuple[bool, float, dict]:

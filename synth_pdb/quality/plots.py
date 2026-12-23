@@ -77,7 +77,7 @@ def save_publication_figure(fig: Any, path: str, transparent: bool = False) -> N
         ext = "pdf"
 
     fig.savefig(path, format=ext, dpi=300, transparent=transparent, bbox_inches="tight")
-    logger.info(f"Publication figure saved to {path}")
+    logger.info("Publication figure saved to %s", path)
 
 
 def plot_chemical_shift_correlation(
@@ -106,7 +106,7 @@ def plot_chemical_shift_correlation(
     y = np.array(y_list)
 
     if len(x) < 2:
-        logger.warning(f"Insufficient data for {atom_type} correlation plot.")
+        logger.warning("Insufficient data for %s correlation plot.", atom_type)
         return None
 
     # Calculate statistics (requires scipy, checked at import time)

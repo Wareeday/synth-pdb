@@ -50,13 +50,15 @@ def cluster_structures(
     # 1. Discover files
     file_list = sorted(glob.glob(input_pattern))
     if not file_list:
-        logger.error(f"No files found matching pattern: {input_pattern}")
+        logger.error("No files found matching pattern: %s", input_pattern)
         return
 
     if len(file_list) < n_clusters:
         logger.warning(
-            f"Fewer structures ({len(file_list)}) than requested clusters ({n_clusters}). "
-            "Reducing n_clusters to match file count."
+            "Fewer structures (%s) than requested clusters (%s). "
+            "Reducing n_clusters to match file count.",
+            len(file_list),
+            n_clusters,
         )
         n_clusters = len(file_list)
 
@@ -67,20 +69,25 @@ def cluster_structures(
         ref_struct = ref_file.get_structure(model=1)
         ref_ca = ref_struct[ref_struct.atom_name == "CA"]
     except Exception as e:
-        logger.error(f"Failed to read reference structure {file_list[0]}: {e}")
+        logger.error("Failed to read reference structure %s: %s", file_list[0], e)
         return
 
     feature_vectors = []
     valid_files = []
 
-    logger.info(f"Extracting features from {len(file_list)} structures...")
+    logger.info("Extracting features from %s structures...", len(file_list))
     for f in file_list:
         try:
             s = pdb.PDBFile.read(f).get_structure(model=1)
             ca = s[s.atom_name == "CA"]
 
             if len(ca) != len(ref_ca):
-                logger.warning(f"Skipping {f}: Residue count mismatch ({len(ca)} vs {len(ref_ca)})")
+                logger.warning(
+                    "Skipping %s: Residue count mismatch (%s vs %s)",
+                    f,
+                    len(ca),
+                    len(ref_ca),
+                )
                 continue
 
             # Superimpose CA to reference
@@ -89,7 +96,7 @@ def cluster_structures(
             feature_vectors.append(fitted.coord.flatten())
             valid_files.append(f)
         except Exception as e:
-            logger.warning(f"Error processing {f}: {e}")
+            logger.warning("Error processing %s: %s", f, e)
             continue
 
     if not feature_vectors:
@@ -99,7 +106,7 @@ def cluster_structures(
     x_features = np.array(feature_vectors)
 
     # 3. K-Means Clustering
-    logger.info(f"Clustering into {n_clusters} groups...")
+    logger.info("Clustering into %s groups...", n_clusters)
     kmeans = KMeans(n_clusters=n_clusters, random_state=random_seed, n_init="auto")
     labels = kmeans.fit_predict(x_features)
     centroids = kmeans.cluster_centers_
@@ -108,7 +115,7 @@ def cluster_structures(
     if not os.path.exists(output_dir):
         os.makedirs(output_dir)
 
-    logger.info(f"Exporting medoids to {output_dir}...")
+    logger.info("Exporting medoids to %s...", output_dir)
     for i in range(n_clusters):
         # Find indices of structures assigned to this cluster
         cluster_indices = np.where(labels == i)[0]
@@ -125,8 +132,8 @@ def cluster_structures(
 
         try:
             shutil.copy(src_path, dst_path)
-            logger.info(f"  Cluster {i} (size={len(cluster_indices)}): Medoid is {src_path}")
+            logger.info("  Cluster %s (size=%s): Medoid is %s", i, len(cluster_indices), src_path)
         except Exception as e:
-            logger.error(f"  Failed to export medoid for cluster {i}: {e}")
+            logger.error("  Failed to export medoid for cluster %s: %s", i, e)
 
     logger.info("Clustering complete.")
