@@ -932,7 +932,7 @@ def main() -> None:
         if args.mode != "generate":
             logger.error(
                 "--disulfides names pairs for a single generated structure, "
-                f"so it cannot be combined with --mode {args.mode}."
+                "so it cannot be combined with --mode %s.", args.mode
             )
             sys.exit(1)
         # Named pairs are bonded by the minimization restraints, so there is
